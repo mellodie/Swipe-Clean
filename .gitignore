@@ -1,0 +1,34 @@
+# Derleme çıktıları
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Gradle
+.gradle/
+local.properties
+# Gradle sarmalayıcısının jar'ı depoda KALMALI
+!gradle/wrapper/gradle-wrapper.jar
+
+# Editör ve işletim sistemi dosyaları
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# İmza anahtarları ve gizli bilgiler: ASLA depoya girmesin
+*.jks
+*.keystore
+*.p12
+keystore.properties
+anahtar.txt
+
+# Geçici dosyalar
+*.log
+*.tmp
