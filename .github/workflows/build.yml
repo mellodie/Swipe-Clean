@@ -1,0 +1,286 @@
+# Swipe Clean - APK derleme akışı
+#
+# Ne yapar?
+#  1) Depo kökünde bir proje .zip dosyası varsa onu açar, depoyu zip'in birebir aynısı yapar ve zip'i siler.
+#     (Telefondan tek dosya yükleyerek güncellemek için. Ayrıntı: docs/YAYINLAMA.md)
+#  2) APK'yı derler (release), varsa sabit anahtarla imzalar ve Releases sayfasına koyar.
+#
+# Not: GitHub güvenlik kuralı yüzünden bu dosyanın KENDİSİ zip ile güncellenemez; değiştirmek istersen
+# GitHub'da elle düzenle. Gerisi (kod, README, docs...) zip ile güncellenir.
+name: APK derle
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-derle
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  derle:
+    name: APK derle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Yüklenen zip varsa aç
+        id: zip
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          export LC_ALL=C
+
+          zips=( ./*.zip )
+          if [ "${#zips[@]}" -eq 0 ]; then
+            if [ -f settings.gradle.kts ]; then
+              echo "Kökte zip yok; depodaki projeyle devam ediliyor."
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::notice::Henüz proje yok. Proje zip dosyasını depo köküne yükle (Add file > Upload files); derleme kendiliğinden başlar."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+          mapfile -d '' -t sorted < <(printf '%s\0' "${zips[@]}" | sort -z)
+          zipfile="${sorted[-1]}"
+          zipname="${zipfile#./}"
+          if [ "${#sorted[@]}" -gt 1 ]; then
+            echo "::warning::Kökte ${#sorted[@]} zip var. Adı sıralamada en sonda olan kullanılıyor: $zipname (hepsi silinecek)."
+          fi
+          echo "Zip bulundu: $zipname"
+
+          tmp="$(mktemp -d)"
+          rc=0
+          unzip -q -o "$zipfile" -d "$tmp" || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::'$zipname' açılamadı (bozuk ya da yarım yüklenmiş olabilir). Depoya dokunulmadı; zip'i yeniden yükle."
+            exit 1
+          fi
+          rm -rf "$tmp/__MACOSX"
+
+          # zip tek bir üst klasörün içindeyse içine gir
+          src="$tmp"
+          if [ ! -f "$src/settings.gradle.kts" ]; then
+            mapfile -d '' -t top < <(find "$tmp" -mindepth 1 -maxdepth 1 -print0)
+            if [ "${#top[@]}" -eq 1 ] && [ -d "${top[0]}" ]; then
+              src="${top[0]}"
+            fi
+          fi
+
+          # Yanlış bir zip depoyu boşaltmasın: gerekli dosyalar yoksa HİÇBİR ŞEYE dokunmadan dur.
+          for need in settings.gradle.kts app/build.gradle.kts app/src/main/AndroidManifest.xml; do
+            if [ ! -f "$src/$need" ]; then
+              echo "::error::'$zipname' içinde '$need' bulunamadı; bu bir Swipe Clean proje zip'i değil ya da eksik. Depoya DOKUNULMADI. Doğru zip'i yükleyip tekrar dene."
+              exit 1
+            fi
+          done
+
+          if [ -f "$src/.github/workflows/build.yml" ] && [ -f .github/workflows/build.yml ] \
+             && ! cmp -s "$src/.github/workflows/build.yml" .github/workflows/build.yml; then
+            echo "::warning::Zip'teki .github/workflows/build.yml depodakinden farklı. GitHub güvenlik kuralı yüzünden bu dosyayı otomatik güncelleyemem; yenisini istersen GitHub'da elle değiştir (docs/YAYINLAMA.md)."
+          fi
+
+          # Depoyu zip'in birebir aynısı yap.
+          # Önce eskileri sil (.git, .github, kökteki zip'ler ve docs/screenshots hariç)...
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name docs ! -name '*.zip' -exec rm -rf {} +
+          if [ -d docs ]; then
+            find docs -mindepth 1 -maxdepth 1 ! -name screenshots -exec rm -rf {} +
+          fi
+          # ...sonra zip'in içindekileri kopyala (.git ve .github zip'ten alınmaz).
+          tar -C "$src" --exclude='./.git' --exclude='./.github' -cf - . | tar -xf -
+          rm -f ./*.zip
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Zip açıldı ama depoda değişiklik yok."
+          else
+            git commit -q -m "Proje dosyaları güncellendi ($zipname açıldı)"
+            if ! git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "::error::Değişiklikler depoya gönderilemedi (aynı anda başka bir değişiklik yapılmış olabilir). Zip'i bir daha yükle."
+              exit 1
+            fi
+            echo "Depo güncellendi ve zip silindi."
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: JDK 17 kur
+        if: steps.zip.outputs.ready == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle kur
+        if: steps.zip.outputs.ready == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: İmza anahtarını hazırla
+        id: sign
+        if: steps.zip.outputs.ready == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -uo pipefail
+          signed="hayır"
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            ks="$RUNNER_TEMP/release.jks"
+            store_pass="${KEYSTORE_PASSWORD:-swipeclean}"
+            key_alias="${KEY_ALIAS:-swipeclean}"
+            key_pass="${KEY_PASSWORD:-$store_pass}"
+            if printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > "$ks" 2>/dev/null \
+               && keytool -list -keystore "$ks" -storepass "$store_pass" -alias "$key_alias" >/dev/null 2>&1; then
+              {
+                echo "SC_KEYSTORE=$ks"
+                echo "SC_STORE_PASS=$store_pass"
+                echo "SC_KEY_ALIAS=$key_alias"
+                echo "SC_KEY_PASS=$key_pass"
+              } >> "$GITHUB_ENV"
+              signed="evet"
+              echo "Sabit imza anahtarı bulundu ve doğrulandı: APK sabit anahtarla imzalanacak (güncellemeler eski sürümün üstüne kurulur)."
+            else
+              rm -f "$ks"
+              echo "::warning::KEYSTORE_B64 gizli değeri geçersiz görünüyor (eksik ya da bozuk yapıştırılmış olabilir). APK geçici anahtarla imzalanacak: sonraki sürümü kurmak için eskisini silmen gerekir."
+            fi
+          else
+            echo "::warning::KEYSTORE_B64 gizli değeri tanımlı değil. APK geçici anahtarla imzalanacak: sonraki sürümü kurmak için eskisini silmen gerekir. (docs/YAYINLAMA.md > Sabit imza anahtarı)"
+          fi
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
+
+      - name: APK derle (release)
+        if: steps.zip.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: APK'yı ve sürüm notlarını hazırla
+        id: pack
+        if: steps.zip.outputs.ready == 'true'
+        env:
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          set -euo pipefail
+          VERSION="$(grep -m1 -E 'versionName *= *"' app/build.gradle.kts | sed -E 's/.*versionName *= *"([^"]+)".*/\1/')"
+          if [ -z "$VERSION" ]; then
+            echo "::error::app/build.gradle.kts içinde versionName bulunamadı."
+            exit 1
+          fi
+          apk_src="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$apk_src" ]; then
+            echo "::error::Derleme bitti ama APK bulunamadı: $apk_src"
+            exit 1
+          fi
+          cp "$apk_src" SwipeClean.apk
+          tag="v$VERSION"
+
+          # İmza parmak izi (bilgi amaçlı; apksigner yoksa ya da hata verirse derleme düşmez)
+          cert="bilinmiyor"
+          signer="$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$signer" ]; then
+            out="$("$signer" verify --print-certs SwipeClean.apk 2>&1)" || { echo "::warning::APK imzası doğrulanamadı: $out"; out=""; }
+            c="$(printf '%s\n' "$out" | grep -m1 'certificate SHA-256 digest' | sed -E 's/.*: *//' || true)"
+            if [ -n "$c" ]; then cert="$c"; fi
+          fi
+
+          # Bu sürümün değişiklik notu (CHANGELOG.md'den)
+          section=""
+          if [ -f CHANGELOG.md ]; then
+            section="$(awk -v v="$VERSION" '
+              /^## / {
+                if (found) exit
+                h = $0
+                sub(/^## \[?/, "", h)
+                split(h, a, /[] ]/)
+                if (a[1] == v) found = 1
+                next
+              }
+              found { print }
+            ' CHANGELOG.md || true)"
+          fi
+
+          notes="$RUNNER_TEMP/RELEASE_NOTES.md"
+          {
+            echo "## Swipe Clean $VERSION"
+            echo
+            echo "- Derleme no: $GITHUB_RUN_NUMBER"
+            echo "- Tarih: $(date -u '+%Y-%m-%d %H:%M') UTC"
+            if [ "$SIGNED" = "evet" ]; then
+              echo "- İmza: sabit anahtar (önceki sürümün üstüne kurulur)"
+            else
+              echo "- İmza: geçici anahtar (kurmadan önce eski sürümü silmen gerekir)"
+            fi
+            printf '%s\n' "- İmza parmak izi (SHA-256): \`$cert\`"
+            echo
+            echo "### Bu sürümde"
+            echo
+            if [ -n "$(printf '%s' "$section" | tr -d '[:space:]')" ]; then
+              printf '%s\n' "$section" | sed 's/^### /#### /'
+            else
+              echo "Bu sürüm için değişiklik notu yok."
+            fi
+            echo
+            echo "### Kurulum"
+            echo
+            echo "1. Aşağıdaki **SwipeClean.apk** dosyasına dokunup indir."
+            echo "2. İndirilen dosyaya dokun ve **Kur** de. (Telefon \"bilinmeyen kaynak\" izni sorarsa tarayıcına izin ver.)"
+            echo "3. Ayrıntılar ve olası uyarılar: README.md"
+          } > "$notes"
+
+          {
+            echo "version=$VERSION"
+            echo "tag=$tag"
+            echo "notes=$notes"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: APK'yı Actions çıktısı olarak sakla (14 gün)
+        if: steps.zip.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwipeClean-apk
+          path: SwipeClean.apk
+          retention-days: 14
+
+      - name: Releases sayfasında yayınla
+        if: steps.zip.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.pack.outputs.tag }}
+          VERSION: ${{ steps.pack.outputs.version }}
+          NOTES: ${{ steps.pack.outputs.notes }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Aynı sürüm etiketi ($TAG) zaten var; yeni derlemeyle değiştiriliyor."
+            gh release delete "$TAG" --cleanup-tag --yes
+          fi
+          gh release create "$TAG" SwipeClean.apk \
+            --title "Swipe Clean $VERSION" \
+            --notes-file "$NOTES" \
+            --target "$(git rev-parse HEAD)"
+          {
+            echo "### APK hazır"
+            echo
+            echo "İndirme sayfası: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
