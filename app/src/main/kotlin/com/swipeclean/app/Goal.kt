@@ -1,8 +1,6 @@
 package com.swipeclean.app
 
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Bir günün kaydı: o gün kaç dosya incelendi ve o günkü hedef neydi. */
 class DayRec(val day: Long, val n: Int, val goal: Int)
@@ -99,7 +97,5 @@ object Goal {
         return StreakInfo(run, best, done, missed, total)
     }
 
-    private val fmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("tr-TR"))
-
-    fun dateText(day: Long): String = try { fmt.format(LocalDate.ofEpochDay(day)) } catch (e: Exception) { "" }
+    fun dateText(day: Long): String = fmtDateLong(day)
 }

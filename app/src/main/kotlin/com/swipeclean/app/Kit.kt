@@ -23,7 +23,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.util.Locale
 
 // ---------- tema ----------
 
@@ -34,21 +33,49 @@ object Theme {
         else -> (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
+    /** Kayıtlı özel tema; yoksa ya da bozuksa null (o zaman standart tema kullanılır). */
+    fun spec(): ThemeSpec? {
+        val s = Prefs.themeSpec
+        return if (s.isEmpty()) null else ThemeSpec.decode(s)
+    }
+
+    /** Renkleri ayarlar (pencereye dokunmaz). */
+    fun palette(a: Activity) {
+        val sp = spec()
+        if (sp != null) C.useSpec(sp) else C.set(isDark(a))
+    }
+
     /** Her ekranın onCreate'inde, görünümler kurulmadan ÖNCE çağrılır. */
     fun apply(a: Activity) {
-        val dark = isDark(a)
-        C.set(dark)
+        palette(a)
         val w = a.window
         w.decorView
-        w.setBackgroundDrawable(ColorDrawable(C.BG))
-        w.statusBarColor = C.BG
-        w.navigationBarColor = C.BG
+        w.setBackgroundDrawable(C.bgDrawable())
+        val f = C.bgFill
+        w.statusBarColor = f?.c1 ?: C.BG
+        w.navigationBarColor = if (f != null) f.stops().last() else C.BG
         val ic = w.insetsController
         if (ic != null) {
             val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            ic.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+            ic.setSystemBarsAppearance(if (C.dark) 0 else mask, mask)
         }
     }
+
+    /** Tema ya da dil değişti mi anlamak için küçük bir imza: ekranlar dönüşte bununla karşılaştırıp yenilenir. */
+    fun stamp(a: Activity): String = Prefs.theme.toString() + "|" + Prefs.themeSpec + "|" + isDark(a) + "|" + Prefs.lang
+}
+
+/**
+ * Tema ya da dil değiştiyse ekranı yeniden kurar; true dönerse çağıran onResume'dan hemen çıkmalıdır.
+ * Her dönüşte paleti de geri yükler (resim görüntüleyici koyu paleti geçici olarak kullanır).
+ */
+fun Activity.themeChanged(stamp: String): Boolean {
+    if (Theme.stamp(this) != stamp) {
+        recreate()
+        return true
+    }
+    Theme.palette(this)
+    return false
 }
 
 // ---------- küçük yardımcılar ----------
@@ -87,9 +114,9 @@ fun shareMedia(ctx: Context, m: Media) {
         i.type = mimeOf(m)
         i.putExtra(Intent.EXTRA_STREAM, m.uri)
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(i, "Paylaş"))
+        ctx.startActivity(Intent.createChooser(i, tr("Paylaş")))
     } catch (e: Exception) {
-        ctx.toast("Paylaşılamadı")
+        ctx.toast(tr("Paylaşılamadı"))
     }
 }
 
@@ -98,9 +125,9 @@ fun openWith(ctx: Context, m: Media) {
         val i = Intent(Intent.ACTION_VIEW)
         i.setDataAndType(m.uri, mimeOf(m))
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(i, "Şununla aç"))
+        ctx.startActivity(Intent.createChooser(i, tr("Şununla aç")))
     } catch (e: Exception) {
-        ctx.toast("Bunu açabilecek bir uygulama bulunamadı")
+        ctx.toast(tr("Bunu açabilecek bir uygulama bulunamadı"))
     }
 }
 
@@ -137,13 +164,13 @@ fun Context.cardBox(pad: Int = 16): LinearLayout {
 }
 
 fun Context.sectionTitle(text: String): TextView {
-    val t = label(text.uppercase(trLocale), 12f, C.TEXT2, true)
+    val t = label(upperCase(text), 12f, C.TEXT2, true)
     t.letterSpacing = 0.08f
     return t
 }
 
 fun Context.styleChip(t: TextView, selected: Boolean) {
-    t.setTextColor(if (selected) Color.WHITE else C.TEXT2)
+    t.setTextColor(if (selected) C.onAccent else C.TEXT2)
     t.background = rr(if (selected) C.VIOLET else C.SURFACE2, dpf(22f))
 }
 
@@ -157,11 +184,6 @@ fun Context.chip(text: String, selected: Boolean): TextView {
     t.press()
     return t
 }
-
-private val trLocale: Locale = Locale.forLanguageTag("tr-TR")
-
-/** 20000 -> "20.000" (Türkçe gösterim). */
-fun fmtNum(n: Int): String = java.text.NumberFormat.getIntegerInstance(trLocale).format(n.toLong())
 
 /** Liste satırı: renkli simge, başlık, alt yazı, sağda kısa bilgi ve ok. Dokunma alanı en az 64 dp. */
 fun Context.listRow(ico: Ico, tint: Int, title: String, sub: String?, trailing: String?, enabled: Boolean = true, onClick: () -> Unit): View {
@@ -379,6 +401,6 @@ fun confirmDialog(ctx: Context, title: String, msg: String, okText: String, okBg
         s.dismiss()
         onOk()
     }
-    s.button("Vazgeç", C.SURFACE2, C.TEXT) { s.dismiss() }
+    s.button(tr("Vazgeç"), C.SURFACE2, C.TEXT) { s.dismiss() }
     s.show()
 }

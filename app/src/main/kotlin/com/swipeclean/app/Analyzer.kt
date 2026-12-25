@@ -12,6 +12,34 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
+/** Bir dosya için kısa öneri etiketi. Metin, ekranda gösterilirken seçili dile göre üretilir (dil değişince eskimez). */
+class Hint(val kind: Int, val n: Int = 0) {
+    /** "Önerilen: sakla" türü (yeşil etiket); diğerleri uyarıdır (sarı). */
+    val recommended: Boolean get() = kind == KEEP_SAME || kind == KEEP_MAYBE || kind == KEEP_BEST
+
+    fun text(): String = when (kind) {
+        KEEP_SAME -> trf("Önerilen: sakla (%d aynı kopya var)", n)
+        KEEP_MAYBE -> trf("Önerilen: sakla (%d büyük olasılıkla aynı kopya var)", n)
+        KEEP_BEST -> trf("Önerilen: sakla (en kaliteli, %d benzer)", n)
+        DUP_EXACT -> tr("Birebir aynı kopya")
+        DUP_MAYBE -> tr("Büyük olasılıkla aynı kopya")
+        SIMILAR_LOWER -> tr("Benzeri var, daha düşük kalite")
+        BLANK -> tr("Siyah / boş görünüyor")
+        else -> tr("Bulanık olabilir")
+    }
+
+    companion object {
+        const val KEEP_SAME = 1
+        const val KEEP_MAYBE = 2
+        const val KEEP_BEST = 3
+        const val DUP_EXACT = 4
+        const val DUP_MAYBE = 5
+        const val SIMILAR_LOWER = 6
+        const val BLANK = 7
+        const val BLURRY = 8
+    }
+}
+
 /** Analiz sonuçlarından çıkan öneri listeleri. Hiçbir dosya otomatik silinmez; hepsi sadece öneridir. */
 object Insights {
     var version = 0
@@ -19,7 +47,7 @@ object Insights {
     var similarGroups: List<List<Media>> = emptyList()
     var blurry: List<Media> = emptyList()
     var blank: List<Media> = emptyList()
-    var hints: Map<Long, String> = emptyMap()
+    var hints: Map<Long, Hint> = emptyMap()
     var analysed = 0
 
     private class Computed(
@@ -27,7 +55,7 @@ object Insights {
         val similar: List<List<Media>>,
         val blurry: List<Media>,
         val blank: List<Media>,
-        val hints: Map<Long, String>,
+        val hints: Map<Long, Hint>,
         val analysed: Int
     )
 
@@ -63,7 +91,7 @@ object Insights {
     private fun compute(items: List<Media>, ana: Map<Long, Ana>, fps: Map<Long, String>): Computed {
         val byId = HashMap<Long, Media>()
         for (m in items) byId[m.id] = m
-        val hints = HashMap<Long, String>()
+        val hints = HashMap<Long, Hint>()
 
         // 1) birebir aynı dosyalar
         val byFp = HashMap<String, MutableList<Media>>()
@@ -78,9 +106,8 @@ object Insights {
             dups.add(sorted)
             // küçük fotoğraflarda bütün dosya karşılaştırılır (kesin); büyük dosya ve videolarda baş/orta/son parçalar (çok güçlü ama kesin değil)
             val exact = !sorted[0].isVideo && sorted[0].size <= 32L * 1024 * 1024
-            val same = if (exact) "aynı" else "büyük olasılıkla aynı"
-            hints[sorted[0].id] = "Önerilen: sakla (${sorted.size} $same kopya var)"
-            for (i in 1 until sorted.size) hints[sorted[i].id] = if (exact) "Birebir aynı kopya" else "Büyük olasılıkla aynı kopya"
+            hints[sorted[0].id] = Hint(if (exact) Hint.KEEP_SAME else Hint.KEEP_MAYBE, sorted.size)
+            for (i in 1 until sorted.size) hints[sorted[i].id] = Hint(if (exact) Hint.DUP_EXACT else Hint.DUP_MAYBE)
         }
         dups.sortByDescending { it[0].size * it.size }
 
@@ -101,9 +128,9 @@ object Insights {
                 Algo.quality(it.w, it.h, ana[it.id]?.sharp ?: 0.0, it.size)
             }
             similar.add(sorted)
-            hints[sorted[0].id] = "Önerilen: sakla (en kaliteli, ${sorted.size} benzer)"
+            hints[sorted[0].id] = Hint(Hint.KEEP_BEST, sorted.size)
             for (i in 1 until sorted.size) {
-                if (!hints.containsKey(sorted[i].id)) hints[sorted[i].id] = "Benzeri var, daha düşük kalite"
+                if (!hints.containsKey(sorted[i].id)) hints[sorted[i].id] = Hint(Hint.SIMILAR_LOWER)
             }
         }
         similar.sortByDescending { it.size }
@@ -118,10 +145,10 @@ object Insights {
             analysed++
             if (Algo.isBlank(a.mean, a.sd)) {
                 blank.add(m)
-                hints[m.id] = "Siyah / boş görünüyor"
+                hints[m.id] = Hint(Hint.BLANK)
             } else if (a.sharp < BLUR_LIMIT && !isShot(m)) {
                 blurry.add(m)
-                if (!hints.containsKey(m.id)) hints[m.id] = "Bulanık olabilir"
+                if (!hints.containsKey(m.id)) hints[m.id] = Hint(Hint.BLURRY)
             }
         }
         blurry.sortBy { ana[it.id]?.sharp ?: 0.0 }

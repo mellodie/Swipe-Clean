@@ -2,6 +2,26 @@
 
 Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) düzenini izler, sürüm numaraları [Semantik Sürümleme](https://semver.org/lang/tr/) mantığındadır.
 
+## 1.2.0 - 2026-12-25
+
+### Eklendi
+- **İngilizce arayüz.** Ayarlar → Dil: Sistem / Türkçe / English. Sayılar, tarihler, ay adları ve "1 dosya / 2 dosya" gibi çoğul biçimler seçili dile uyar. "Sistem" telefonun dilini izler (Türkçe dışındaki telefonlarda İngilizce açılır).
+- **Canlı / Hareketli fotoğraf desteği.** Google "Hareketli Fotoğraf"ı, JPEG'in arkasına video ekleyen markalar (Samsung, Honor, Huawei, Xiaomi vb.) ve iPhone'dan gelen "fotoğraf + kısa .MOV" çiftleri tanınır; **CANLI** rozeti çıkar. Kart açılınca bir kez sessiz oynar (kapatılabilir), rozete dokunarak yeniden oynatılır. Eşli iPhone dosyaları tek fotoğraf sayılır ve birlikte silinir (kapatılabilir).
+- **Tam özelleştirilebilir tema.** Ayarlar → Görünüm → Özel: 8 hazır tema; arka plan, kartlar ve vurgu için düz ya da geçişli renk (8 yön, 2 veya 3 renk); yazı ve diğer renkler için renk kodu ya da ton / canlılık / parlaklık kaydırıcıları; canlı önizleme. Okunabilirlik kontrolü yazı renklerini ölçer, zayıfsa "otomatik yap" önerir, ciddi okunmazlıkta "Uygula"yı kapalı tutar. "Standart temaya dön" her zaman vardır.
+- **Açılamayan dosyalar için yedek yollar.** Resimde sırayla Glide, sistemin küçük resmi ve sistemin resim çözücüsü; videoda Glide, sistemin küçük resmi, birkaç farklı saniyeden kare ve gömülü kapak resmi denenir. Hiçbiri olmazsa dosyanın biçim adı ve "Önizleme yok" yazan bir yer tutucu çıkar; dosya yine kaydırılabilir.
+
+### Düzeltildi
+- Bazı video biçimlerinde ekranın sessizce siyah kalması: video hata verirse ya da zamanında ilk kare gelmezse, nedeni ve hata kodunu yazan bir kutu ve **Başka uygulamada aç** düğmesi gösterilir. Dosyaya yine kaydırarak karar verilebilir.
+- Akıllı sekmedeki "Önerilen" ipuçları artık metne değil kod içindeki türe bakar; dil değişince bozulmaz.
+- Özel temada açık renkli vurgu üstünde kaybolan beyaz yazı/simgeler (ana ekran "Devam et" kartı, logo, onay simgeleri, "Geri al" yazısı) okunur renge çevrildi.
+
+### Değişti
+- Sayılar, tarihler ve ay adları artık telefonun değil, uygulamada seçili dilin biçimini kullanır. Başlıklar büyük harfe seçili dile göre çevrilir (Türkçede i → İ, İngilizcede i → I).
+
+### Bilinen sınırlar
+- Telefonun kendi çözücüsünün açamadığı biçimler uygulamada da açılamaz; bu durumda yukarıdaki açıklama kutusu çıkar.
+- MB / GB gibi dosya boyutları Android'in kendi biçimlendiricisiyle yazılır; ondalık işareti telefonun diline göre çıkar (uygulama dili telefondan farklıysa küçük fark olabilir).
+
 ## 1.1.0 - 2026-12-23
 
 ### Düzeltildi

@@ -9,19 +9,19 @@ fun catRow(a: MainActivity, c: Cat, ico: Ico, tint: Int, needsAnalysis: Boolean 
     for (m in l) bytes += m.size
     val rem = Repo.remaining(l)
     val sub = when {
-        needsAnalysis -> "Önce Akıllı sekmesinde analizi başlat"
-        l.isEmpty() -> "Bu kategoride dosya yok"
-        else -> fmtNum(l.size) + " dosya · " + fmtSize(a, bytes)
+        needsAnalysis -> tr("Önce Akıllı sekmesinde analizi başlat")
+        l.isEmpty() -> tr("Bu kategoride dosya yok")
+        else -> trf("%s dosya · %s", fmtNum(l.size), fmtSize(a, bytes))
     }
     val trailing = when {
         needsAnalysis || l.isEmpty() -> null
-        rem == 0 -> "Tamam"
-        else -> fmtNum(rem) + " kaldı"
+        rem == 0 -> tr("Tamam")
+        else -> trf("%s kaldı", fmtNum(rem))
     }
     return a.listRow(ico, tint, c.title, sub, trailing, !needsAnalysis && l.isNotEmpty()) {
         when {
-            needsAnalysis -> a.toast("Önce Akıllı sekmesinde analizi başlat")
-            l.isEmpty() -> a.toast("Bu kategoride dosya yok")
+            needsAnalysis -> a.toast(tr("Önce Akıllı sekmesinde analizi başlat"))
+            l.isEmpty() -> a.toast(tr("Bu kategoride dosya yok"))
             else -> a.openScope(Scope.cat(c))
         }
     }

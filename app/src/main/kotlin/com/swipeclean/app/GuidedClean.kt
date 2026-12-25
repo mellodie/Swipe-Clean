@@ -54,13 +54,13 @@ class GuidedClean {
 /** Telefon üreticilerinin kendi temizlik uygulamaları (telefonda varsa açılır). (paket adı, görünen ad) */
 object OemCleaners {
     val candidates: List<Pair<String, String>> = listOf(
-        Pair("com.hihonor.systemmanager", "Telefon Yöneticisi"),
-        Pair("com.huawei.systemmanager", "Telefon Yöneticisi"),
-        Pair("com.miui.cleaner", "Temizleyici"),
-        Pair("com.miui.securitycenter", "Güvenlik"),
-        Pair("com.samsung.android.lool", "Cihaz bakımı"),
-        Pair("com.coloros.phonemanager", "Telefon Yöneticisi"),
-        Pair("com.oplus.phonemanager", "Telefon Yöneticisi"),
-        Pair("com.iqoo.secure", "iManager")
+        Pair("com.hihonor.systemmanager", trKey("Telefon Yöneticisi")),
+        Pair("com.huawei.systemmanager", trKey("Telefon Yöneticisi")),
+        Pair("com.miui.cleaner", trKey("Temizleyici")),
+        Pair("com.miui.securitycenter", trKey("Güvenlik")),
+        Pair("com.samsung.android.lool", trKey("Cihaz bakımı")),
+        Pair("com.coloros.phonemanager", trKey("Telefon Yöneticisi")),
+        Pair("com.oplus.phonemanager", trKey("Telefon Yöneticisi")),
+        Pair("com.iqoo.secure", trKey("iManager"))
     )
 }

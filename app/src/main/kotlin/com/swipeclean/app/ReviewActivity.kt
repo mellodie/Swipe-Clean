@@ -45,11 +45,14 @@ class ReviewActivity : Activity() {
     private var overlay: View? = null
     private val adapter = Cells()
 
+    private var themeStamp = ""
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Prefs.init(this)
         Repo.init(this)
         Theme.apply(this)
+        themeStamp = Theme.stamp(this)
         trashMode = intent.getStringExtra("mode") == "trash"
         deleter = Deleter(this, { op, done -> onChunk(op, done) }, { res -> onFinished(res) })
         buildUi()
@@ -87,7 +90,7 @@ class ReviewActivity : Activity() {
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.setPadding(dp(6), dp(4), dp(8), dp(4))
-        val back = iconBtn(Ico.BACK, "Geri")
+        val back = iconBtn(Ico.BACK, tr("Geri"))
         back.setOnClickListener { finish() }
         bar.addView(back, lp(dp(48), dp(48)))
         val titles = LinearLayout(this)
@@ -109,8 +112,8 @@ class ReviewActivity : Activity() {
         col.addView(bar, lp(MP, WC))
 
         val hint = label(
-            if (trashMode) "Dokun: seç  ·  Uzun bas: büyüt. Çöpteki dosyalar 30 gün sonra kendiliğinden silinir."
-            else "Dokun: seç / bırak  ·  Uzun bas: büyüt. Seçili olanlar silinir, diğerleri listede kalır.",
+            if (trashMode) tr("Dokun: seç  ·  Uzun bas: büyüt. Çöpteki dosyalar 30 gün sonra kendiliğinden silinir.")
+            else tr("Dokun: seç / bırak  ·  Uzun bas: büyüt. Seçili olanlar silinir, diğerleri listede kalır."),
             12f, C.TEXT2
         )
         col.addView(hint, lp(MP, WC, l = 16, r = 16, b = 8))
@@ -149,8 +152,8 @@ class ReviewActivity : Activity() {
         bottom.addView(estimateTv, lp(MP, WC, t = 3))
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
-        btnA = button(if (trashMode) "Geri yükle" else "Listeden çıkar", C.SURFACE2, C.TEXT)
-        btnB = button(if (trashMode) "Kalıcı sil" else "Sil…", C.ROSE_D, Color.WHITE)
+        btnA = button(if (trashMode) tr("Geri yükle") else tr("Listeden çıkar"), C.SURFACE2, C.TEXT)
+        btnB = button(if (trashMode) tr("Kalıcı sil") else tr("Sil…"), C.ROSE_D, Color.WHITE)
         btnA.setOnClickListener { if (trashMode) restoreSelected() else keepSelected() }
         btnB.setOnClickListener { if (trashMode) deleteFromTrash() else askDelete() }
         row.addView(btnA, lp(0, WC, weight = 1f))
@@ -182,26 +185,26 @@ class ReviewActivity : Activity() {
         marks.retainAll(ids)
         var total = 0L
         for (m in list) total += m.size
-        titleTv.text = if (trashMode) "Çöp kutusu" else "Silinecekler"
-        subTv.text = if (loading) "Okunuyor…" else list.size.toString() + " dosya  ·  " + fmtSize(this, total)
+        titleTv.text = if (trashMode) tr("Çöp kutusu") else tr("Silinecekler")
+        subTv.text = if (loading) tr("Okunuyor…") else trf("%s dosya  ·  %s", list.size.toString(), fmtSize(this, total))
         val empty = list.isEmpty()
         grid.visibility = if (empty) View.GONE else View.VISIBLE
         emptyBox.visibility = if (empty) View.VISIBLE else View.GONE
         emptyTv.text = when {
-            loading -> "Çöp kutusu okunuyor…"
-            trashMode -> "Çöp kutusu boş."
-            else -> "Silinecekler listesi boş.\nKaydırırken sola attığın dosyalar burada toplanır."
+            loading -> tr("Çöp kutusu okunuyor…")
+            trashMode -> tr("Çöp kutusu boş.")
+            else -> tr("Silinecekler listesi boş.\nKaydırırken sola attığın dosyalar burada toplanır.")
         }
         bottom.visibility = if (empty) View.GONE else View.VISIBLE
         allBtn.visibility = if (empty) View.GONE else View.VISIBLE
         val sel = selected()
-        allBtn.text = if (sel.size == list.size) "Seçimi kaldır" else "Tümünü seç"
+        allBtn.text = if (sel.size == list.size) tr("Seçimi kaldır") else tr("Tümünü seç")
         var sb = 0L
         for (m in sel) sb += m.size
-        summaryTv.text = "Seçili: " + sel.size + " dosya  ·  " + fmtSize(this, sb)
+        summaryTv.text = trf("Seçili: %s dosya  ·  %s", sel.size, fmtSize(this, sb))
         estimateTv.text = if (deleter.busy) tr("İşlem sürüyor. Dosyalar kontrol ediliyor, lütfen bekle…")
-        else if (trashMode) "Kalıcı silersen yaklaşık " + fmtSize(this, sb) + " yer açılır."
-        else "Tahmini açılacak alan: " + fmtSize(this, sb) + " (kalıcı silince hemen, çöpe taşırsan çöp boşalınca)"
+        else if (trashMode) trf("Kalıcı silersen yaklaşık %s yer açılır.", fmtSize(this, sb))
+        else trf("Tahmini açılacak alan: %s (kalıcı silince hemen, çöpe taşırsan çöp boşalınca)", fmtSize(this, sb))
         val can = sel.isNotEmpty() && !deleter.busy
         btnA.alpha = if (can) 1f else 0.4f
         btnB.alpha = if (can) 1f else 0.4f
@@ -213,39 +216,39 @@ class ReviewActivity : Activity() {
     private fun keepSelected() {
         val items = selected()
         if (items.isEmpty()) {
-            toast("Önce dosya seç")
+            toast(tr("Önce dosya seç"))
             return
         }
         for (m in items) Repo.setState(m, ST_KEEP)
-        toast(items.size.toString() + " dosya listeden çıkarıldı, saklanacak")
+        toast(trf("%s dosya listeden çıkarıldı, saklanacak", items.size.toString()))
         reload()
     }
 
     private fun askDelete() {
         val items = selected()
         if (items.isEmpty()) {
-            toast("Önce silinecek dosyaları seç")
+            toast(tr("Önce silinecek dosyaları seç"))
             return
         }
         if (deleter.busy) return
         var bytes = 0L
         for (m in items) bytes += m.size
         val s = Sheet(this)
-        s.title("Nasıl silinsin?", items.size.toString() + " dosya  ·  " + fmtSize(this, bytes))
+        s.title(tr("Nasıl silinsin?"), trf("%s dosya  ·  %s", items.size.toString(), fmtSize(this, bytes)))
         s.add(
-            choice("Çöp kutusuna taşı", "30 gün içinde geri alabilirsin. Alan, çöp boşalınca açılır.", C.VIOLET) {
+            choice(tr("Çöp kutusuna taşı"), tr("30 gün içinde geri alabilirsin. Alan, çöp boşalınca açılır."), C.VIOLET) {
                 s.dismiss()
                 run(Op.TRASH, items)
             }, 16
         )
         s.add(
-            choice("Kalıcı olarak sil", "GERİ ALINAMAZ. Alan hemen açılır.", C.ROSE) {
+            choice(tr("Kalıcı olarak sil"), tr("GERİ ALINAMAZ. Alan hemen açılır."), C.ROSE) {
                 s.dismiss()
                 confirmPermanent(items)
             }, 10
         )
-        s.text("Android, işlemden önce seni bir kez daha onaylamaya çağırır. Onaylamazsan hiçbir şey silinmez.", C.TEXT2, 13f)
-        s.button("Vazgeç", C.SURFACE2, C.TEXT) { s.dismiss() }
+        s.text(tr("Android, işlemden önce seni bir kez daha onaylamaya çağırır. Onaylamazsan hiçbir şey silinmez."), C.TEXT2, 13f)
+        s.button(tr("Vazgeç"), C.SURFACE2, C.TEXT) { s.dismiss() }
         s.show()
     }
 
@@ -253,16 +256,16 @@ class ReviewActivity : Activity() {
         var bytes = 0L
         for (m in items) bytes += m.size
         confirmDialog(
-            this, "Kalıcı olarak silinsin mi?",
-            items.size.toString() + " dosya (" + fmtSize(this, bytes) + ") sonsuza kadar silinecek. Bu işlem geri alınamaz.",
-            "Evet, kalıcı sil", C.ROSE_D, Color.WHITE
+            this, tr("Kalıcı olarak silinsin mi?"),
+            trf("%s dosya (%s) sonsuza kadar silinecek. Bu işlem geri alınamaz.", items.size.toString(), fmtSize(this, bytes)),
+            tr("Evet, kalıcı sil"), C.ROSE_D, Color.WHITE
         ) { run(Op.DELETE, items) }
     }
 
     private fun restoreSelected() {
         val items = selected()
         if (items.isEmpty()) {
-            toast("Önce dosya seç")
+            toast(tr("Önce dosya seç"))
             return
         }
         run(Op.RESTORE, items)
@@ -271,7 +274,7 @@ class ReviewActivity : Activity() {
     private fun deleteFromTrash() {
         val items = selected()
         if (items.isEmpty()) {
-            toast("Önce dosya seç")
+            toast(tr("Önce dosya seç"))
             return
         }
         confirmPermanent(items)
@@ -393,7 +396,7 @@ class ReviewActivity : Activity() {
             out.add(Pair(trf("%d dosya hâlâ galeride duruyor. Android onay verdi ama dosyayı kaldırmadı. Dosyalar listede duruyor; istersen tekrar dene.", res.stillThere), warn))
         }
         if (res.stillTrashed > 0) {
-            val t = if (res.op == Op.RESTORE) "%d dosya çöp kutusundan çıkmadı." else "%d dosya çöp kutusunda kaldı, kalıcı olarak silinmedi."
+            val t = if (res.op == Op.RESTORE) trKey("%d dosya çöp kutusundan çıkmadı.") else trKey("%d dosya çöp kutusunda kaldı, kalıcı olarak silinmedi.")
             out.add(Pair(trf(t, res.stillTrashed), warn))
         }
         if (res.unsure > 0) {
@@ -433,7 +436,7 @@ class ReviewActivity : Activity() {
         val f = LinearLayout(this)
         f.orientation = LinearLayout.VERTICAL
         f.gravity = Gravity.CENTER
-        f.setBackgroundColor(C.BG)
+        f.background = C.bgDrawable()
         f.setPadding(dp(24), dp(24), dp(24), dp(24))
         f.isClickable = true
 
@@ -508,6 +511,7 @@ class ReviewActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (themeChanged(themeStamp)) return
         if (ready && !deleter.busy && overlay == null) reload()
     }
 
@@ -548,7 +552,7 @@ class ReviewActivity : Activity() {
             zl.setMargins(0, dp(4), dp(4), 0)
             zoom.setPadding(dp(8), dp(8), dp(8), dp(8))
             zoom.background = circle(0x77000000)
-            zoom.contentDescription = "Büyüt"
+            zoom.contentDescription = tr("Büyüt")
             view.addView(zoom, zl)
 
             val sl = FrameLayout.LayoutParams(WC, WC, Gravity.BOTTOM or Gravity.START)
@@ -588,7 +592,7 @@ class ReviewActivity : Activity() {
             ring.visibility = if (on) View.VISIBLE else View.GONE
             img.alpha = if (!trashMode && !on) 0.45f else 1f
             check.background = if (on) bgOn else bgOff
-            check.set(Ico.CHECK, if (on) Color.WHITE else Color.TRANSPARENT)
+            check.set(Ico.CHECK, if (on) C.onAccent else Color.TRANSPARENT)
             fav.visibility = if (Repo.isFav(m)) View.VISIBLE else View.GONE
             sizeTv.text = fmtSize(this@ReviewActivity, m.size)
             if (m.isVideo) {

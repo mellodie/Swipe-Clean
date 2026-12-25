@@ -21,7 +21,7 @@ class MediaCard(ctx: Context, val media: Media, leftAct: Act, rightAct: Act, upA
     private val stampL = makeStamp(ctx, leftAct.label, leftAct.color)
     private val stampR = makeStamp(ctx, rightAct.label, rightAct.color)
     private val stampU = makeStamp(ctx, upAct.label, upAct.color)
-    private val stampD = makeStamp(ctx, "DETAY", C.BLUE)
+    private val stampD = makeStamp(ctx, tr("DETAY"), C.BLUE)
     private val leftColor = leftAct.color
     private val rightColor = rightAct.color
     private val upColor = upAct.color
@@ -32,6 +32,14 @@ class MediaCard(ctx: Context, val media: Media, leftAct: Act, rightAct: Act, upA
     private var timeTv: TextView? = null
     private var soundBtn: IconView? = null
     private var scrubbing = false
+    private var failed = false
+    private var failBox: View? = null
+    private val tags = LinearLayout(ctx)
+    private var released = false
+    private var liveChecked = false
+    private var live: LiveSource? = null
+    private var livePillView: View? = null
+    private var liveOv: LiveOverlay? = null
 
     private val tickRun = object : Runnable {
         override fun run() {
@@ -68,25 +76,22 @@ class MediaCard(ctx: Context, val media: Media, leftAct: Act, rightAct: Act, upA
         addView(info, FrameLayout.LayoutParams(MP, WC, Gravity.BOTTOM))
 
         // sol üst: tür etiketi ve öneri
-        val tags = LinearLayout(ctx)
         tags.orientation = LinearLayout.VERTICAL
         if (media.isVideo || media.isGif) {
-            val t = if (media.isVideo) "VİDEO  " + fmtDur(media.duration) else "GIF"
+            val t = if (media.isVideo) trf("VİDEO  %s", fmtDur(media.duration)) else "GIF"
             tags.addView(pill(ctx, t, 0x99000000.toInt()))
         }
         val hint = Insights.hints[media.id]
         if (hint != null) {
-            val bg = if (hint.startsWith("Önerilen")) 0xDD1F9D6B.toInt() else 0xDD8A5A00.toInt()
-            val hp = pill(ctx, hint, bg)
+            val bg = if (hint.recommended) 0xDD1F9D6B.toInt() else 0xDD8A5A00.toInt()
+            val hp = pill(ctx, hint.text(), bg)
             val hlp = LinearLayout.LayoutParams(WC, WC)
             hlp.topMargin = ctx.dp(6)
             tags.addView(hp, hlp)
         }
-        if (tags.childCount > 0) {
-            val tlp = FrameLayout.LayoutParams(WC, WC, Gravity.TOP or Gravity.START)
-            tlp.setMargins(ctx.dp(14), ctx.dp(14), ctx.dp(70), 0)
-            addView(tags, tlp)
-        }
+        val tlp = FrameLayout.LayoutParams(WC, WC, Gravity.TOP or Gravity.START)
+        tlp.setMargins(ctx.dp(14), ctx.dp(14), ctx.dp(70), 0)
+        addView(tags, tlp)
 
         // video kontrolleri: oynat/durdur, zaman çizgisi, süre, ses
         if (media.isVideo) buildControls(ctx)
@@ -220,7 +225,10 @@ class MediaCard(ctx: Context, val media: Media, leftAct: Act, rightAct: Act, upA
 
     /** Kart öne gelince çağrılır. Video ise ve otomatik oynatma açıksa oynatır. */
     fun activate(autoplay: Boolean) {
-        if (!media.isVideo) return
+        if (!media.isVideo) {
+            detectLive()
+            return
+        }
         if (autoplay) startVideo()
         refreshCtrl()
         removeCallbacks(tickRun)
@@ -228,27 +236,97 @@ class MediaCard(ctx: Context, val media: Media, leftAct: Act, rightAct: Act, upA
     }
 
     private fun startVideo() {
-        if (video != null) return
+        if (video != null || failed) return
         val v = VideoTexture(context)
         v.alpha = 0f
         v.onFirstFrame = { v.animate().alpha(1f).setDuration(150).start() }
+        v.onFail = { what, extra -> onVideoFail(what, extra) }
         addView(v, 1, FrameLayout.LayoutParams(MP, MP, Gravity.CENTER))
         video = v
         v.play(media.uri, Prefs.muted)
     }
 
+    /** Video oynatılamadı: siyah ekran bırakma; nedenini yaz, başka uygulamada açmayı öner. */
+    private fun onVideoFail(what: Int, extra: Int) {
+        failed = true
+        stopVideo()
+        ctrl?.visibility = View.GONE
+        if (failBox != null) return
+        val ctx = context
+        val box = LinearLayout(ctx)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(ctx.dp(18), ctx.dp(18), ctx.dp(18), ctx.dp(18))
+        box.background = rr(0xE6101420.toInt(), ctx.dpf(22f))
+        val t = ctx.label(tr("Bu video uygulama içinde oynatılamadı"), 15f, Color.WHITE, true)
+        t.gravity = Gravity.CENTER
+        box.addView(t, LinearLayout.LayoutParams(MP, WC))
+        val why = ctx.label(videoFailReason(what, extra), 12f, 0xCCFFFFFF.toInt())
+        why.gravity = Gravity.CENTER
+        why.setLineSpacing(0f, 1.1f)
+        val wlp = LinearLayout.LayoutParams(MP, WC)
+        wlp.topMargin = ctx.dp(6)
+        box.addView(why, wlp)
+        val b = ctx.button(tr("Başka uygulamada aç"), C.VIOLET, Color.WHITE)
+        b.setOnClickListener { openWith(ctx, media) }
+        val blp = LinearLayout.LayoutParams(MP, WC)
+        blp.topMargin = ctx.dp(12)
+        box.addView(b, blp)
+        val flp = FrameLayout.LayoutParams(MP, WC, Gravity.CENTER)
+        flp.setMargins(ctx.dp(24), 0, ctx.dp(24), ctx.dp(40))
+        addView(box, flp)
+        failBox = box
+    }
+
     fun togglePlay() {
         if (!media.isVideo) return
+        if (failed) {
+            openWith(context, media)
+            return
+        }
         val v = video
         if (v == null) startVideo() else v.toggle()
         refreshCtrl()
     }
 
-    fun pauseVideo() { video?.pause() }
+    // ---- Canlı / Hareketli fotoğraf ----
 
-    fun resumeVideo() { video?.resume() }
+    private fun detectLive() {
+        if (liveChecked || released) return
+        liveChecked = true
+        LiveBridge.detect(context, media) { src ->
+            if (src == null || released) return@detect
+            live = src
+            val ov = LiveOverlay(this, 1)
+            liveOv = ov
+            val pill = livePill(context, media.companion != null)
+            livePillView = pill
+            ov.onState = { on -> livePillOn(pill, on) }
+            ov.onBroken = {
+                LiveBridge.markBroken(media)
+                live = null
+                pill.visibility = View.GONE
+            }
+            pill.setOnClickListener { ov.toggle(src, Prefs.muted) }
+            val plp = LinearLayout.LayoutParams(WC, WC)
+            plp.bottomMargin = context.dp(6)
+            tags.addView(pill, 0, plp)
+            if (Prefs.liveAuto) ov.play(src, Prefs.muted)
+        }
+    }
+
+    fun pauseVideo() {
+        video?.pause()
+        liveOv?.pause()
+    }
+
+    fun resumeVideo() {
+        video?.resume()
+        liveOv?.resume()
+    }
 
     fun stopVideo() {
+        liveOv?.stop()
         removeCallbacks(tickRun)
         val v = video ?: return
         v.release()
@@ -257,6 +335,7 @@ class MediaCard(ctx: Context, val media: Media, leftAct: Act, rightAct: Act, upA
     }
 
     fun release() {
+        released = true
         stopVideo()
         clearImg(image)
     }

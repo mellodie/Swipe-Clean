@@ -29,6 +29,8 @@ Hiçbir dosya senin onayın olmadan silinmez. Uygulama tamamen çevrimdışı ç
 - Sağa kaydır: sakla · Sola kaydır: silinecekler listesi · Yukarı: favori (ayarlardan "sonra bak" yapılabilir) · Aşağı: ayrıntılar
 - Anlık geri alma, çift dokunma ve çimdikle yakınlaştırma
 - Videolar kendiliğinden oynar (ayarlardan kapatılabilir), GIF'ler oynar
+- **Canlı / Hareketli fotoğraflar:** Google "Hareketli Fotoğraf"ı, Samsung / Honor / Huawei / Xiaomi gibi markaların JPEG içine gömülü kısa videoları ve iPhone'dan gelen "fotoğraf + kısa .MOV" çiftleri **CANLI** rozetiyle gösterilir. Kart açılınca bir kez sessizce oynar (kapatılabilir), rozete dokunarak istediğin an yeniden oynatırsın. Eşli iPhone dosyaları tek fotoğraf sayılır, silince ikisi birlikte gider (ayarlardan kapatılabilir)
+- **Açılamayan dosya siyah ekran bırakmaz:** önizleme birkaç yoldan denenir. Telefon yine de açamazsa nedeni yazılır, "Başka uygulamada aç" düğmesi çıkar ve dosyaya yine de karar verebilirsin
 
 **Düzen ve sıralama**
 - Sıralama: en büyükten küçüğe, yeniden eskiye, eskiden yeniye, albüm, dosya türü
@@ -49,11 +51,15 @@ Hiçbir dosya senin onayın olmadan silinmez. Uygulama tamamen çevrimdışı ç
 - Uygulama önbellekleri: **bütün uygulamaların** yalnızca önbellek boyutu (veriler değil), "sırayla temizle" rehberi
 - Swipe Clean'in kendi önbelleğini temizleme
 
+**Görünüm ve dil**
+- Koyu, açık ya da **tamamen özel tema:** her rengi tek tek ayarla (renk kodu veya kaydırıcılar), düz renk ya da geçişli renk (8 yön, 2 veya 3 renk), hazır temalar. Yazıyı okunmaz yapan renk seçimleri uygulanmadan önce uyarılır
+- **Türkçe ve İngilizce** arayüz (Ayarlar → Dil; "Sistem" telefonun dilini izler)
+
 **Diğer**
 - Çöp kutusuna taşı (30 gün geri alınabilir) ya da kalıcı sil
-- Koyu ve açık tema, Türkçe arayüz, tamamen çevrimdışı
+- Tamamen çevrimdışı
 
-> Sürüm 1.1.0'da henüz **olmayanlar** için [Yol haritası](#yol-haritası) bölümüne bak.
+> Sürüm 1.2.0'da henüz **olmayanlar** için [Yol haritası](#yol-haritası) bölümüne bak.
 
 ## Kurulum
 
@@ -128,6 +134,15 @@ Galeri iznini "seçili fotoğraflar" olarak vermişsin. Yukarıdaki gibi *Tümü
 **Uygulama önbellekleri listesi boş ya da Kullanım erişimi açılmıyor.**
 [Kısıtlı ayar adımlarına](#kurulumda-çıkabilecek-uyarılar) bak.
 
+**Bir video siyah ekran gösteriyor ya da "oynatılamadı" diyor.**
+Swipe Clean, telefonunun kendi video ve resim çözücülerini kullanır; telefonun açamadığı biçimi (örneğin eski bir telefonda bazı HEVC/AV1 ya da 10-bit HDR videolar) uygulama da açamaz. Böyle bir durumda siyah ekran yerine nedeni ve hata kodu yazılır, **Başka uygulamada aç** düğmesi çıkar. Dosyayı yine kaydırarak saklayabilir ya da silebilirsin.
+
+**Canlı fotoğraf oynamıyor ya da "CANLI" rozeti yok.**
+Rozet, dosyanın içinde gerçekten gömülü bir video bulunursa (ya da iPhone'dan gelen fotoğraf + kısa video çifti varsa) çıkar. Telefon kamerası fotoğrafı sıradan çekmişse ya da video kısmı kırpılmışsa rozet olmaz. Ayarlardan "Canlı fotoğraflar kendiliğinden oynasın" ve "Eşli dosyaları tek fotoğraf say" seçeneklerini değiştirebilirsin.
+
+**Özel tema uygulamıyor ya da renklerim çok soluk.**
+Yazı rengi arka plana çok yakınsa uygulama bunu uyarır ve "Yazı renklerini otomatik yap" önerir; ciddi okunmazlıkta "Uygula" kapalı kalır. Tema ekranından *Standart temaya dön* ile her zaman eski görünüme dönebilirsin.
+
 **Tek dokunuşla bütün uygulamaların önbelleğini neden silemiyor?**
 Android 11'den beri hiçbir uygulama başka bir uygulamanın önbelleğini kendi başına silemez. Swipe Clean'in sunduğu en kısa yollar: telefonun kendi temizleyicisini açmak (varsa) ya da "Sırayla temizle" rehberi. Temizlenen miktar tahmin değil, ölçülerek gösterilir.
 
@@ -137,8 +152,6 @@ Eski sürüm farklı bir imzayla kurulmuş. Eskisini bir kere sil, yenisini kur.
 ## Yol haritası
 
 Henüz yok, planlanıyor (sıra ve tarih sözü yok):
-- Live / Motion Photo desteği, daha geniş video ve resim biçimi desteği
-- İngilizce arayüz, tam özelleştirilebilir tema (düz renk, geçişli renk)
 - "Birlikte": arkadaşlarla aynı odada galeri inceleme (sesli, uçtan uca şifreli)
 - Depolama analizi (büyük dosyalar, klasör haritası), uygulama ve pil merkezi
 - Dosya yöneticisi, şifreli kasa, video sıkıştırma, rapor dışa aktarma

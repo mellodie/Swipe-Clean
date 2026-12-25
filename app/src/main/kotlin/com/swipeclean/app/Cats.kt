@@ -1,24 +1,27 @@
 package com.swipeclean.app
 
-enum class Cat(val title: String, val smart: Boolean = false) {
-    ALL_PHOTOS("Tüm fotoğraflar"),
-    ALL_VIDEOS("Tüm videolar"),
-    CAMERA("Kamera"),
-    SHOTS("Ekran görüntüleri"),
-    DOWNLOADS("İndirilenler"),
-    WHATSAPP("WhatsApp"),
-    OTHER("Diğer uygulamalar"),
-    FAVS("Favoriler"),
-    BIG("Büyük fotoğraflar"),
-    BIGVID("Büyük videolar"),
-    LONGVID("Uzun videolar (5 dk+)"),
-    OLD("2 yıldan eski"),
-    LOWRES("Düşük çözünürlük"),
-    DUPS("Yinelenen fotoğraflar", true),
-    DUPVID("Yinelenen videolar", true),
-    SIMILAR("Benzer fotoğraflar", true),
-    BLUR("Bulanık olabilir", true),
-    BLANK("Siyah / boş", true)
+enum class Cat(private val raw: String, val smart: Boolean = false) {
+    ALL_PHOTOS(trKey("Tüm fotoğraflar")),
+    ALL_VIDEOS(trKey("Tüm videolar")),
+    CAMERA(trKey("Kamera")),
+    SHOTS(trKey("Ekran görüntüleri")),
+    DOWNLOADS(trKey("İndirilenler")),
+    WHATSAPP(trKey("WhatsApp")),
+    OTHER(trKey("Diğer uygulamalar")),
+    FAVS(trKey("Favoriler")),
+    BIG(trKey("Büyük fotoğraflar")),
+    BIGVID(trKey("Büyük videolar")),
+    LONGVID(trKey("Uzun videolar (5 dk+)")),
+    OLD(trKey("2 yıldan eski")),
+    LOWRES(trKey("Düşük çözünürlük")),
+    DUPS(trKey("Yinelenen fotoğraflar"), true),
+    DUPVID(trKey("Yinelenen videolar"), true),
+    SIMILAR(trKey("Benzer fotoğraflar"), true),
+    BLUR(trKey("Bulanık olabilir"), true),
+    BLANK(trKey("Siyah / boş"), true);
+
+    /** Ekranda görünen ad (seçili dile göre). */
+    val title: String get() = tr(raw)
 }
 
 fun isShot(m: Media): Boolean =

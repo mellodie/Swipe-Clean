@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.text.TextUtils
 import android.text.format.Formatter
 import android.util.TypedValue
@@ -28,12 +29,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import java.time.Instant
-import java.time.Month
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -42,28 +37,42 @@ const val WC = ViewGroup.LayoutParams.WRAP_CONTENT
 
 object C {
     var dark = true
+
+    /** true: kullanıcının özel teması (Ayarlar > Görünüm > Özel) etkin. */
+    var custom = false
     var BG = 0xFF0B0D12.toInt()
     var CARD = 0xFF151823.toInt()
     var SURFACE = 0xFF171A24.toInt()
     var SURFACE2 = 0xFF232736.toInt()
     var TEXT = 0xFFF3F4F8.toInt()
     var TEXT2 = 0xFF9AA1B5.toInt()
-    val GREEN = 0xFF34D399.toInt()
-    val ROSE = 0xFFF43F5E.toInt()
-    val AMBER = 0xFFFBBF24.toInt()
-    val VIOLET = 0xFF6D4CFF.toInt()
-    val BLUE = 0xFF2F80FF.toInt()
-    val PINK = 0xFFFF5C8A.toInt()
+    var GREEN = ThemeSpec.DEF_GREEN
+    var ROSE = ThemeSpec.DEF_ROSE
+    var AMBER = ThemeSpec.DEF_AMBER
+
+    /** Vurgu rengi (düğmeler, seçili sekme, ilerleme). Özel temada geçişli olabilir: o zaman bu, geçişin ortalamasıdır. */
+    var VIOLET = ThemeSpec.DEF_VIOLET
+    var BLUE = ThemeSpec.DEF_BLUE
+    var PINK = ThemeSpec.DEF_PINK
 
     /** Dolu "sil" düğmesi: üstüne beyaz yazı okunur (kontrast 4.7). */
-    val ROSE_D = 0xFFE11D48.toInt()
+    var ROSE_D = 0xFFE11D48.toInt()
 
     /** Yeşil / sarı dolu düğmelerin üstündeki koyu yazı. */
-    val INK_ON_GREEN = 0xFF06251A.toInt()
-    val INK_ON_AMBER = 0xFF1A1300.toInt()
+    var INK_ON_GREEN = 0xFF06251A.toInt()
+    var INK_ON_AMBER = 0xFF1A1300.toInt()
+
+    /** Vurgu dolgusunun (düğme) üstüne yazılacak renk. */
+    var onAccent = Color.WHITE
+
+    /** Özel temada geçişli dolgular; düz ise null. [rr] ve [circle] ilgili rengi görünce bunları kullanır. */
+    var bgFill: Fill? = null
+    var cardFill: Fill? = null
+    var accentFill: Fill? = null
 
     /** Vurgu rengini, yazı/ikon olarak kullanılacaksa temaya göre okunur bir tona çevirir. */
     fun ink(c: Int): Int {
+        if (custom) return Col.readableOn(c, bgStops() + cardStops(), 4.5)
         // koyu zeminde saf mor yazı 3,5:1 kalıyor; açık tonu 6:1'in üstünde
         if (dark) return if (c == VIOLET) 0xFFA18BFF.toInt() else c
         return when (c) {
@@ -77,9 +86,39 @@ object C {
         }
     }
 
-    /** Tema renklerini koyu / açık olarak ayarla (ekran kurulmadan önce çağrılır). */
+    private fun bgStops(): List<Int> = bgFill?.stops() ?: listOf(BG)
+
+    private fun cardStops(): List<Int> = cardFill?.stops() ?: listOf(CARD)
+
+    /** [color] bir geçişli dolgunun temsilci rengiyse o dolguyu döndürür (yoksa null). */
+    fun fillFor(color: Int): Fill? {
+        if (!custom) return null
+        if (color == VIOLET) return accentFill
+        if (color == CARD || color == SURFACE) return cardFill
+        return null
+    }
+
+    private fun resetDefaults() {
+        custom = false
+        bgFill = null
+        cardFill = null
+        accentFill = null
+        GREEN = ThemeSpec.DEF_GREEN
+        ROSE = ThemeSpec.DEF_ROSE
+        AMBER = ThemeSpec.DEF_AMBER
+        VIOLET = ThemeSpec.DEF_VIOLET
+        BLUE = ThemeSpec.DEF_BLUE
+        PINK = ThemeSpec.DEF_PINK
+        ROSE_D = 0xFFE11D48.toInt()
+        INK_ON_GREEN = 0xFF06251A.toInt()
+        INK_ON_AMBER = 0xFF1A1300.toInt()
+        onAccent = Color.WHITE
+    }
+
+    /** Standart temayı koyu / açık olarak ayarla (ekran kurulmadan önce çağrılır). */
     fun set(dark: Boolean) {
         this.dark = dark
+        resetDefaults()
         if (dark) {
             BG = 0xFF0B0D12.toInt()
             CARD = 0xFF151823.toInt()
@@ -96,13 +135,101 @@ object C {
             TEXT2 = 0xFF565D72.toInt()
         }
     }
+
+    /** Kullanıcının özel temasını uygula. */
+    fun useSpec(spec: ThemeSpec) {
+        val r = ThemeResolve.resolve(spec)
+        resetDefaults()
+        custom = true
+        dark = r.dark
+        BG = r.bg
+        CARD = r.card
+        SURFACE = r.card
+        SURFACE2 = r.surface2
+        TEXT = r.text
+        TEXT2 = r.text2
+        GREEN = spec.green
+        ROSE = spec.rose
+        AMBER = spec.amber
+        PINK = spec.pink
+        BLUE = spec.blue
+        VIOLET = spec.accent.mid()
+        ROSE_D = r.roseD
+        INK_ON_GREEN = r.inkOnGreen
+        INK_ON_AMBER = r.inkOnAmber
+        onAccent = r.onAccent
+        bgFill = if (spec.bg.gradient) spec.bg else null
+        cardFill = if (spec.card.gradient) spec.card else null
+        accentFill = if (spec.accent.gradient) spec.accent else null
+    }
+
+    /** Ekran arka planı: geçişliyse geçiş, değilse düz renk. */
+    fun bgDrawable(): android.graphics.drawable.Drawable {
+        val f = bgFill
+        return if (f != null) fillDrawable(f, 0f) else android.graphics.drawable.ColorDrawable(BG)
+    }
 }
 
-enum class Act(val label: String, val color: Int, val state: Int) {
-    KEEP("SAKLA", C.GREEN, ST_KEEP),
-    DELETE("SİL", C.ROSE, ST_DELETE),
-    LATER("SONRA", C.AMBER, ST_LATER),
-    FAV("FAVORİ", C.PINK, ST_KEEP)
+/** Sakla / Sil / Sonra bak / Favori eylemleri. Renkler temadan canlı okunur (tema değişince eskimez). */
+enum class Act(private val raw: String, val state: Int) {
+    KEEP(trKey("SAKLA"), ST_KEEP),
+    DELETE(trKey("SİL"), ST_DELETE),
+    LATER(trKey("SONRA"), ST_LATER),
+    FAV(trKey("FAVORİ"), ST_KEEP);
+
+    val label: String get() = tr(raw)
+
+    val color: Int
+        get() = when (this) {
+            KEEP -> C.GREEN
+            DELETE -> C.ROSE
+            LATER -> C.AMBER
+            FAV -> C.PINK
+        }
+}
+
+/** [Fill]'den çizilebilir bir şekil: [radius] köşe yuvarlaklığı (piksel). */
+fun fillDrawable(f: Fill, radius: Float, stroke: Int = 0, strokeW: Int = 0): GradientDrawable {
+    val g = GradientDrawable()
+    g.shape = GradientDrawable.RECTANGLE
+    g.cornerRadius = radius
+    applyFill(g, f)
+    if (strokeW > 0) g.setStroke(strokeW, stroke)
+    return g
+}
+
+/** [rr] gibi ama tema geçişini ASLA uygulamaz: seçilen rengi olduğu gibi göstermesi gereken örnek kutuları için. */
+fun solidShape(color: Int, radius: Float, stroke: Int = 0, strokeW: Int = 0): GradientDrawable {
+    val g = GradientDrawable()
+    g.shape = GradientDrawable.RECTANGLE
+    g.cornerRadius = radius
+    g.setColor(color)
+    if (strokeW > 0) g.setStroke(strokeW, stroke)
+    return g
+}
+
+fun solidCircle(color: Int, stroke: Int = 0, strokeW: Int = 0): GradientDrawable {
+    val g = GradientDrawable()
+    g.shape = GradientDrawable.OVAL
+    g.setColor(color)
+    if (strokeW > 0) g.setStroke(strokeW, stroke)
+    return g
+}
+
+private val ORIENT = arrayOf(
+    GradientDrawable.Orientation.TOP_BOTTOM, GradientDrawable.Orientation.BOTTOM_TOP,
+    GradientDrawable.Orientation.LEFT_RIGHT, GradientDrawable.Orientation.RIGHT_LEFT,
+    GradientDrawable.Orientation.TL_BR, GradientDrawable.Orientation.TR_BL,
+    GradientDrawable.Orientation.BL_TR, GradientDrawable.Orientation.BR_TL
+)
+
+fun applyFill(g: GradientDrawable, f: Fill) {
+    if (!f.gradient) {
+        g.setColor(f.c1)
+        return
+    }
+    g.orientation = ORIENT[f.dir.coerceIn(0, ORIENT.size - 1)]
+    g.colors = f.stops().toIntArray()
 }
 
 // ---------- küçük yardımcılar ----------
@@ -115,7 +242,8 @@ fun rr(color: Int, radius: Float, stroke: Int = 0, strokeW: Int = 0): GradientDr
     val g = GradientDrawable()
     g.shape = GradientDrawable.RECTANGLE
     g.cornerRadius = radius
-    g.setColor(color)
+    val f = C.fillFor(color)
+    if (f != null) applyFill(g, f) else g.setColor(color)
     if (strokeW > 0) g.setStroke(strokeW, stroke)
     return g
 }
@@ -123,7 +251,8 @@ fun rr(color: Int, radius: Float, stroke: Int = 0, strokeW: Int = 0): GradientDr
 fun circle(color: Int, stroke: Int = 0, strokeW: Int = 0): GradientDrawable {
     val g = GradientDrawable()
     g.shape = GradientDrawable.OVAL
-    g.setColor(color)
+    val f = C.fillFor(color)
+    if (f != null) applyFill(g, f) else g.setColor(color)
     if (strokeW > 0) g.setStroke(strokeW, stroke)
     return g
 }
@@ -159,7 +288,8 @@ fun Context.label(text: String, sp: Float, color: Int, bold: Boolean = false): T
 }
 
 fun Context.button(text: String, bg: Int, fg: Int): TextView {
-    val t = label(text, 15f, fg, true)
+    // vurgu renginin üstüne hep okunur yazı: özel temada açık renkli vurguda beyaz yazı kaybolmasın
+    val t = label(text, 15f, if (bg == C.VIOLET && fg == Color.WHITE) C.onAccent else fg, true)
     t.gravity = Gravity.CENTER
     t.setPadding(dp(18), dp(15), dp(18), dp(15))
     t.background = rr(bg, dpf(26f))
@@ -170,42 +300,21 @@ fun Context.button(text: String, bg: Int, fg: Int): TextView {
 
 fun fmtSize(ctx: Context, b: Long): String = Formatter.formatShortFileSize(ctx, b)
 
-private val TR: Locale = Locale.forLanguageTag("tr-TR")
-
-private val dateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", TR)
-
-fun fmtDate(ms: Long): String =
-    try { dateFmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())) } catch (e: Exception) { "" }
-
-fun fmtDur(ms: Long): String {
-    val s = ms / 1000
-    return "%d:%02d".format(s / 60, s % 60)
-}
-
-fun monthTitle(key: Int): String {
-    val loc = TR
-    val name = Month.of(key % 100).getDisplayName(TextStyle.FULL_STANDALONE, loc)
-    return name.replaceFirstChar { it.titlecase(loc) } + " " + (key / 100)
-}
 
 fun sortTitle(s: Sort): String = when (s) {
-    Sort.MONTH -> "Aylar"
-    Sort.ALBUM -> "Albümler"
-    Sort.BIG -> "Büyükten küçüğe"
-    Sort.NEW -> "Yeniden eskiye"
-    Sort.OLD -> "Eskiden yeniye"
-    Sort.TYPE -> "Türe göre"
+    Sort.MONTH -> tr("Aylar")
+    Sort.ALBUM -> tr("Albümler")
+    Sort.BIG -> tr("Büyükten küçüğe")
+    Sort.NEW -> tr("Yeniden eskiye")
+    Sort.OLD -> tr("Eskiden yeniye")
+    Sort.TYPE -> tr("Türe göre")
 }
 
-fun loadInto(iv: ImageView, m: Media, fit: Boolean) {
-    iv.scaleType = if (fit) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-    var rb = Glide.with(iv.context.applicationContext).load(m.uri).diskCacheStrategy(DiskCacheStrategy.NONE)
-    if (m.isVideo) rb = rb.frame(500000L)
-    rb = if (fit) rb.fitCenter() else rb.centerCrop()
-    rb.into(iv)
-}
+/** Resmi yükler; Glide olmazsa yedek yollar devreye girer, hiçbiri olmazsa "Önizleme yok" kutusu gösterilir. */
+fun loadInto(iv: ImageView, m: Media, fit: Boolean) = Preview.load(iv, m, fit)
 
 fun clearImg(iv: ImageView) {
+    Preview.cancel(iv)
     try { Glide.with(iv.context.applicationContext).clear(iv) } catch (e: Exception) { }
 }
 
@@ -213,7 +322,7 @@ fun clearImg(iv: ImageView) {
 
 enum class Ico {
     BACK, CLOSE, CHECK, UNDO, CLOCK, MORE, SOUND, MUTE, TRASH, HEART, INFO, PLAY, PAUSE, SHARE, OPEN, ZOOM, FLAME, MIC, MICOFF, PEOPLE,
-    GRID, SPARK, CHART, CHEVRON, PHONE, SLIDERS, FOLDER, LOCK
+    GRID, SPARK, CHART, CHEVRON, PHONE, SLIDERS, FOLDER, LOCK, LIVE
 }
 
 class IconView(ctx: Context, var ico: Ico, var tint: Int = C.TEXT) : View(ctx) {
@@ -426,6 +535,15 @@ class IconView(ctx: Context, var ico: Ico, var tint: Int = C.TEXT) : View(ctx) {
                 ln(12f, 20f, 12f, 5f)
                 ln(18f, 20f, 18f, 9f)
             }
+            Ico.LIVE -> {
+                p.strokeWidth = 1.8f * u
+                p.style = Paint.Style.FILL
+                c.drawCircle(12f * u, 12f * u, 2.4f * u, p)
+                p.style = Paint.Style.STROKE
+                c.drawCircle(12f * u, 12f * u, 5.8f * u, p)
+                box.set(2.4f * u, 2.4f * u, 21.6f * u, 21.6f * u)
+                for (i in 0 until 10) c.drawArc(box, i * 36f, 22f, false, p)
+            }
             Ico.CHEVRON -> {
                 ln(9f, 5f, 16f, 12f)
                 ln(16f, 12f, 9f, 19f)
@@ -489,27 +607,70 @@ class IconView(ctx: Context, var ico: Ico, var tint: Int = C.TEXT) : View(ctx) {
 // ---------- video (TextureView: kart döndürülünce de doğru görünür) ----------
 
 class VideoTexture(ctx: Context) : TextureView(ctx), TextureView.SurfaceTextureListener {
+    companion object {
+        /** Dosyada oynatılabilir görüntü yok (yalnızca ses ya da desteklenmeyen görüntü kodeği). */
+        const val FAIL_NO_VIDEO = -2001
+
+        /** Oynatma başladı ama 4 saniye içinde hiç görüntü karesi çizilmedi. */
+        const val FAIL_NO_FRAME = -2002
+        private const val NO_FRAME_MS = 4000L
+    }
+
     private var mp: MediaPlayer? = null
     private var surface: Surface? = null
+    private var pfd: ParcelFileDescriptor? = null
     private var uri: Uri? = null
+    private var rangeOffset = 0L
+    private var rangeLength = -1L
+    private var loop = true
     private var muted = true
     private var userPaused = false
+    private var gotFrame = false
+    private var failed = false
     private var vw = 0
     private var vh = 0
     var onFirstFrame: (() -> Unit)? = null
+
+    /** Tekrarlanmayan oynatma bitince çağrılır. */
+    var onEnd: (() -> Unit)? = null
+
+    /** Oynatma başarısız oldu: (neden kodu, ek kod). Üst katman siyah ekran yerine açıklama gösterir. */
+    var onFail: ((Int, Int) -> Unit)? = null
+
+    private val noFrame = Runnable {
+        val p = mp
+        val playing = try { p != null && p.isPlaying } catch (e: Exception) { false }
+        if (!gotFrame && !failed && playing) fail(FAIL_NO_FRAME, 0)
+    }
 
     init {
         surfaceTextureListener = this
     }
 
-    fun play(u: Uri, mute: Boolean) {
+    fun play(u: Uri, mute: Boolean, repeat: Boolean = true) {
         uri = u
+        rangeLength = -1L
+        loop = repeat
         muted = mute
+        failed = false
+        if (isAvailable) start()
+    }
+
+    /** Bir dosyanın içine gömülü videoyu oynatır (Canlı / Hareketli fotoğraf): [offset] .. [offset]+[length]. */
+    fun playRange(u: Uri, offset: Long, length: Long, mute: Boolean, repeat: Boolean) {
+        uri = u
+        rangeOffset = offset
+        rangeLength = length
+        loop = repeat
+        muted = mute
+        failed = false
         if (isAvailable) start()
     }
 
     private fun start() {
         stopPlayer()
+        failed = false
+        gotFrame = false
         val st = surfaceTexture ?: return
         val u = uri ?: return
         val sf = Surface(st)
@@ -517,26 +678,55 @@ class VideoTexture(ctx: Context) : TextureView(ctx), TextureView.SurfaceTextureL
         val p = MediaPlayer()
         mp = p
         try {
-            p.setDataSource(context, u)
+            if (rangeLength >= 0L) {
+                val d = context.contentResolver.openFileDescriptor(u, "r") ?: throw IllegalStateException("fd")
+                pfd = d
+                p.setDataSource(d.fileDescriptor, rangeOffset, rangeLength)
+            } else {
+                p.setDataSource(context, u)
+            }
             p.setSurface(sf)
-            p.isLooping = true
+            p.isLooping = loop
             val v = if (muted) 0f else 1f
             p.setVolume(v, v)
-            p.setOnPreparedListener { m -> if (!userPaused) m.start() }
+            p.setOnPreparedListener { m ->
+                if (m.videoWidth <= 0 || m.videoHeight <= 0) {
+                    fail(FAIL_NO_VIDEO, 0)
+                } else {
+                    if (!userPaused) m.start()
+                    removeCallbacks(noFrame)
+                    postDelayed(noFrame, NO_FRAME_MS)
+                }
+            }
             p.setOnVideoSizeChangedListener { _, w, h ->
                 vw = w
                 vh = h
                 requestLayout()
             }
             p.setOnInfoListener { _, what, _ ->
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) onFirstFrame?.invoke()
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                    gotFrame = true
+                    removeCallbacks(noFrame)
+                    onFirstFrame?.invoke()
+                }
                 false
             }
-            p.setOnErrorListener { _, _, _ -> true }
+            p.setOnCompletionListener { onEnd?.invoke() }
+            p.setOnErrorListener { _, what, extra ->
+                fail(what, extra)
+                true
+            }
             p.prepareAsync()
         } catch (e: Exception) {
-            stopPlayer()
+            fail(-1, 0)
         }
+    }
+
+    private fun fail(what: Int, extra: Int) {
+        if (failed) return
+        failed = true
+        stopPlayer()
+        onFail?.invoke(what, extra)
     }
 
     fun setMuted(m: Boolean) {
@@ -571,20 +761,25 @@ class VideoTexture(ctx: Context) : TextureView(ctx), TextureView.SurfaceTextureL
     fun isPlayingNow(): Boolean = try { mp?.isPlaying == true } catch (e: Exception) { false }
 
     private fun stopPlayer() {
+        removeCallbacks(noFrame)
         try { mp?.setOnPreparedListener(null) } catch (e: Exception) { }
         try { mp?.release() } catch (e: Exception) { }
         mp = null
         try { surface?.release() } catch (e: Exception) { }
         surface = null
+        try { pfd?.close() } catch (e: Exception) { }
+        pfd = null
     }
 
     fun release() {
         stopPlayer()
         onFirstFrame = null
+        onFail = null
+        onEnd = null
     }
 
     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-        if (uri != null && mp == null) start()
+        if (uri != null && mp == null && !failed) start()
     }
 
     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
@@ -606,4 +801,15 @@ class VideoTexture(ctx: Context) : TextureView(ctx), TextureView.SurfaceTextureL
         val sc = minOf(maxW.toFloat() / vw, maxH.toFloat() / vh)
         setMeasuredDimension((vw * sc).toInt(), (vh * sc).toInt())
     }
+}
+
+/** Video hata kodunu kısa, anlaşılır bir cümleye çevirir. */
+fun videoFailReason(what: Int, extra: Int): String = when {
+    what == VideoTexture.FAIL_NO_VIDEO -> tr("Dosyada oynatılabilir görüntü yok (yalnızca ses ya da görüntü kodeği desteklenmiyor).")
+    what == VideoTexture.FAIL_NO_FRAME -> tr("Görüntü gelmedi; görüntü kodeği bu telefonda desteklenmiyor olabilir.")
+    extra == -1010 -> tr("Biçim ya da kodek bu telefonda desteklenmiyor.")
+    extra == -1007 -> tr("Dosya bozuk ya da yarım kalmış olabilir.")
+    extra == -1004 -> tr("Dosya okunamadı.")
+    extra == -110 -> tr("Dosya zamanında açılamadı.")
+    else -> trf("Hata kodu: %d / %d", what, extra)
 }

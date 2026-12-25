@@ -21,6 +21,11 @@ const val ST_DELETE = 3
 
 enum class Sort { MONTH, ALBUM, BIG, NEW, OLD, TYPE }
 
+/** Albümü olmayan dosyaların grup ANAHTARI (kayıtlarda tutulur, asla çevrilmez). Ekranda [albumLabel] ile gösterilir. */
+const val ALBUM_OTHER = "Diğer"
+
+fun albumLabel(key: String): String = if (key == ALBUM_OTHER) tr("Diğer") else key
+
 /** Temizleme geçmişi satırı. op: trash, delete, restore, junk, cache */
 class HistRec(val t: Long, val op: String, val n: Int, val exp: Long, val real: Long)
 
@@ -37,8 +42,16 @@ data class Media(
     val w: Int,
     val h: Int,
     val path: String,
-    val modified: Long
+    val modified: Long,
+    /** iPhone usulü Canlı Fotoğraf: eşleşen kısa video. Bu durumda [size] fotoğraf + video toplamıdır. */
+    val companion: Media? = null
 ) {
+    /** Gerçekten işlem yapılacak dosyalar: eşli video varsa ayrı bir dosya olarak (kendi boyutuyla) eklenir. */
+    fun parts(): List<Media> {
+        val c = companion ?: return listOf(this)
+        return listOf(copy(size = size - c.size, companion = null), c)
+    }
+
     val isGif: Boolean get() = mime == "image/gif"
     val format: String get() = mime.substringAfter('/', mime).removePrefix("x-").uppercase()
     val album: String get() = path.trimEnd('/').substringAfterLast('/')
@@ -226,6 +239,16 @@ object Prefs {
 
     private fun s(): SharedPreferences = sp!!
 
+    /** Canlı / Hareketli fotoğraflar kart açılınca bir kez (sessiz) kendiliğinden oynasın mı. */
+    var liveAuto: Boolean
+        get() = s().getBoolean("liveauto", true)
+        set(v) { s().edit().putBoolean("liveauto", v).apply() }
+
+    /** iPhone usulü eşli dosyaları (fotoğraf + kısa .MOV) tek Canlı Fotoğraf say. Değişince liste yeniden okunur. */
+    var livePairs: Boolean
+        get() = s().getBoolean("livepairs", true)
+        set(v) { s().edit().putBoolean("livepairs", v).apply() }
+
     var muted: Boolean
         get() = s().getBoolean("muted", true)
         set(v) { s().edit().putBoolean("muted", v).apply() }
@@ -274,6 +297,11 @@ object Prefs {
     var theme: Int
         get() = s().getInt("theme", 0)
         set(v) { s().edit().putInt("theme", v).apply() }
+
+    /** Özel tema (bkz. ThemeSpec.encode). Boşsa standart tema (Sistem / Açık / Koyu). */
+    var themeSpec: String
+        get() = s().getString("themespec", "") ?: ""
+        set(v) { s().edit().putString("themespec", v).apply() }
 
     var sortName: String
         get() = s().getString("sort", "MONTH") ?: "MONTH"
@@ -427,7 +455,7 @@ object Repo {
 
     /** Albüm adına göre gruplar (en çok dosyası olan üstte). */
     fun albums(): List<Pair<String, List<Media>>> =
-        items.groupBy { it.album.ifEmpty { "Diğer" } }.entries
+        items.groupBy { it.album.ifEmpty { ALBUM_OTHER } }.entries
             .sortedByDescending { it.value.size }
             .map { e -> Pair(e.key, e.value.sortedByDescending { m -> m.date }) }
 
@@ -474,7 +502,7 @@ object Repo {
 
     fun load(onDone: () -> Unit) {
         io.execute {
-            val list = queryAll(false)
+            val list = LiveBridge.pair(queryAll(false))
             main.post {
                 items = list
                 dirty = false

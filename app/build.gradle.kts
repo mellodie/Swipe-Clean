@@ -22,7 +22,7 @@ android {
         // Her derleme bir öncekinden büyük bir sürüm kodu alır; böylece yeni APK eskisinin üstüne kurulabilir.
         // (Dakika cinsinden zaman damgası: tek yönlü artar, Int sınırına yüzyıllarca var.)
         versionCode = System.getenv("SC_VERSION_CODE")?.toIntOrNull() ?: (System.currentTimeMillis() / 60000L).toInt()
-        versionName = "1.1.0"
+        versionName = "1.2.0"
     }
 
     signingConfigs {

@@ -59,7 +59,7 @@ Sabit anahtarla bütün sürümler birbirinin üstüne kurulur.
 3. Bittiğinde **Code** sekmesine dön: zip kendiliğinden silinmiş, klasörler düzenli görünür.
 
 ### Adım 6: APK'yı indir ve kur
-1. Depo ana sayfasında sağ tarafta (ya da aşağıda) **Releases** bölümünü bul, **Swipe Clean 1.1.0**'a dokun.
+1. Depo ana sayfasında sağ tarafta (ya da aşağıda) **Releases** bölümünü bul, **Swipe Clean 1.2.0**'a dokun.
 2. **SwipeClean.apk** dosyasına dokunarak indir.
 3. İndirilen dosyaya dokun, **Kur** de. Uyarılar çıkarsa [README'deki uyarılar bölümüne](../README.md#kurulumda-çıkabilecek-uyarılar) bak.
 

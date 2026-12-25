@@ -2,6 +2,7 @@ package com.swipeclean.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.Gravity
@@ -43,7 +44,7 @@ object SettingsUi {
         return row
     }
 
-    private fun chipRow(a: Activity, labels: List<String>, selected: Int, onPick: (Int) -> Unit): View {
+    fun chipRow(a: Activity, labels: List<String>, selected: Int, onPick: (Int) -> Unit): View {
         val row = LinearLayout(a)
         row.orientation = LinearLayout.HORIZONTAL
         val chips = ArrayList<TextView>()
@@ -68,38 +69,76 @@ object SettingsUi {
     /** [onReset]: "her şeyi sıfırla" bitince çağrılır (ekran yeniden kurulmalı). */
     fun show(a: Activity, onReset: () -> Unit) {
         val s = Sheet(a)
-        s.title("Ayarlar")
+        s.title(tr("Ayarlar"))
 
-        s.add(a.sectionTitle("Görünüm"), 18)
-        s.add(chipRow(a, listOf("Sistem", "Açık", "Koyu"), Prefs.theme) { i ->
-            Prefs.theme = i
+        s.add(a.sectionTitle(tr("Dil")), 18)
+        s.add(chipRow(a, listOf(tr("Sistem"), "Türkçe", "English"), Prefs.lang) { i ->
+            Prefs.lang = i
             s.dismiss()
             a.recreate()
         }, 10)
 
-        s.add(a.sectionTitle("Kaydırma"), 22)
-        s.add(chipRow(a, listOf("Yukarı: Favori", "Yukarı: Sonra bak"), if (Prefs.upFav) 0 else 1) { i ->
+        s.add(a.sectionTitle(tr("Görünüm")), 22)
+        val customOn = Theme.spec() != null
+        s.add(chipRow(a, listOf(tr("Sistem"), tr("Açık"), tr("Koyu"), tr("Özel")), if (customOn) 3 else Prefs.theme) { i ->
+            s.dismiss()
+            if (i == 3) {
+                a.startActivity(Intent(a, ThemeActivity::class.java))
+            } else {
+                Prefs.theme = i
+                Prefs.themeSpec = ""
+                a.recreate()
+            }
+        }, 10)
+        s.text(
+            if (customOn) tr("Özel temandaki renkleri değiştirmek için \"Özel\"e tekrar dokun.")
+            else tr("\"Özel\": renkleri kendin seç. Düz ya da geçişli yapabilirsin."),
+            C.TEXT2, 12f
+        )
+
+        s.add(a.sectionTitle(tr("Kaydırma")), 22)
+        s.add(chipRow(a, listOf(tr("Yukarı: Favori"), tr("Yukarı: Sonra bak")), if (Prefs.upFav) 0 else 1) { i ->
             Prefs.upFav = (i == 0)
         }, 10)
         s.add(
-            toggleRow(a, "Yönleri ters çevir", "Kapalıyken: sola kaydır = sil listesine, sağa = sakla", Prefs.swapped) { Prefs.swapped = it },
+            toggleRow(a, tr("Yönleri ters çevir"), tr("Kapalıyken: sola kaydır = sil listesine, sağa = sakla"), Prefs.swapped) { Prefs.swapped = it },
             8
         )
 
-        s.add(a.sectionTitle("Videolar"), 18)
-        s.add(toggleRow(a, "Videolar kendiliğinden oynasın", "Kapalıyken karta dokunarak başlatırsın", Prefs.autoplay) { Prefs.autoplay = it }, 4)
-        s.add(toggleRow(a, "Sessiz başlasın", "Her videoda ses simgesinden açabilirsin", Prefs.muted) { Prefs.muted = it }, 0)
+        s.add(a.sectionTitle(tr("Videolar")), 18)
+        s.add(toggleRow(a, tr("Videolar kendiliğinden oynasın"), tr("Kapalıyken karta dokunarak başlatırsın"), Prefs.autoplay) { Prefs.autoplay = it }, 4)
+        s.add(toggleRow(a, tr("Sessiz başlasın"), tr("Her videoda ses simgesinden açabilirsin"), Prefs.muted) { Prefs.muted = it }, 0)
 
-        s.add(a.sectionTitle("Veriler"), 18)
-        s.button("Her şeyi sıfırla", C.SURFACE2, C.ink(C.ROSE)) {
+        s.add(a.sectionTitle(tr("Canlı fotoğraflar")), 18)
+        s.add(
+            toggleRow(
+                a, tr("Canlı fotoğraflar kendiliğinden oynasın"),
+                tr("Kart açılınca bir kez, sessiz oynar. Kapalıyken CANLI rozetine dokunarak oynatırsın"),
+                Prefs.liveAuto
+            ) { Prefs.liveAuto = it },
+            4
+        )
+        s.add(
+            toggleRow(
+                a, tr("Eşli dosyaları tek fotoğraf say"),
+                tr("iPhone'dan gelen fotoğraf + kısa .MOV çiftini tek Canlı Fotoğraf yapar; silince ikisi birlikte gider"),
+                Prefs.livePairs
+            ) {
+                Prefs.livePairs = it
+                Repo.dirty = true
+            },
+            0
+        )
+
+        s.add(a.sectionTitle(tr("Veriler")), 18)
+        s.button(tr("Her şeyi sıfırla"), C.SURFACE2, C.ink(C.ROSE)) {
             if (Analyzer.running) {
-                a.toast("Akıllı analiz çalışıyor. Önce bitmesini bekle ya da durdur.")
+                a.toast(tr("Akıllı analiz çalışıyor. Önce bitmesini bekle ya da durdur."))
             } else {
                 confirmDialog(
-                    a, "Her şey sıfırlansın mı?",
-                    "Sakla / sil / sonra bak kararların, favorilerin, akıllı analiz sonuçların, günlük hedefin, serin ve geçmişin silinir. " +
-                        "Telefondaki fotoğraf ve videolarına DOKUNULMAZ.",
-                    "Evet, sıfırla", C.ROSE_D, Color.WHITE
+                    a, tr("Her şey sıfırlansın mı?"),
+                    tr("Sakla / sil / sonra bak kararların, favorilerin, akıllı analiz sonuçların, günlük hedefin, serin ve geçmişin silinir. Telefondaki fotoğraf ve videolarına DOKUNULMAZ."),
+                    tr("Evet, sıfırla"), C.ROSE_D, Color.WHITE
                 ) {
                     s.dismiss()
                     Repo.resetAll { onReset() }
@@ -108,13 +147,12 @@ object SettingsUi {
         }
 
         val priv = s.text(
-            "Gizlilik: Bu uygulamada reklam, izleme ya da analiz kodu yoktur. Hiçbir dosya senin onayın olmadan silinmez, paylaşılmaz veya yüklenmez. " +
-                "İnternet yalnızca “Birlikte” odası kurduğunda ve yalnızca o oturum boyunca kullanılır.",
+            tr("Gizlilik: Bu uygulamada reklam, izleme ya da analiz kodu yoktur. Hiçbir dosya senin onayın olmadan silinmez, paylaşılmaz veya yüklenmez. Bu sürümde uygulamanın internet izni bile yoktur; her şey telefonunda çalışır."),
             C.TEXT2, 12f
         )
         priv.setPadding(0, a.dp(6), 0, 0)
         val v = version(a)
-        if (v.isNotEmpty()) s.text("Sürüm $v", C.TEXT2, 12f)
+        if (v.isNotEmpty()) s.text(trf("Sürüm %s", v), C.TEXT2, 12f)
         s.show()
     }
 }

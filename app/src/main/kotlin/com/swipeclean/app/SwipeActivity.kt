@@ -49,11 +49,14 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         toastPill.animate().alpha(0f).setDuration(200).withEndAction { toastPill.visibility = View.GONE }.start()
     }
 
+    private var themeStamp = ""
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Prefs.init(this)
         Repo.init(this)
         Theme.apply(this)
+        themeStamp = Theme.stamp(this)
         val sc = Scope.parse(intent.getStringExtra("scope"))
         // uygulama süreci öldürüldüyse liste boştur: ana ekrana dön, orası yeniden yükler
         if (sc == null || Repo.items.isEmpty()) {
@@ -84,10 +87,10 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
     }
 
     private fun actText(a: Act): String = when (a) {
-        Act.KEEP -> "Sakla"
-        Act.DELETE -> "Sil"
-        Act.LATER -> "Sonra"
-        Act.FAV -> "Favori"
+        Act.KEEP -> tr("Sakla")
+        Act.DELETE -> tr("Sil")
+        Act.LATER -> tr("Sonra")
+        Act.FAV -> tr("Favori")
     }
 
     private fun actionBtn(ico: Ico, text: String, accent: Int, size: Int, desc: String, onClick: () -> Unit): LinearLayout {
@@ -118,7 +121,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.setPadding(dp(6), dp(4), dp(12), dp(4))
-        val back = iconBtn(Ico.BACK, "Geri")
+        val back = iconBtn(Ico.BACK, tr("Geri"))
         back.setOnClickListener { finish() }
         bar.addView(back, lp(dp(48), dp(48)))
         val titles = LinearLayout(this)
@@ -137,7 +140,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         stagedPill.setPadding(dp(12), 0, dp(14), 0)
         stagedPill.background = rr(C.SURFACE2, dpf(22f))
         stagedPill.isClickable = true
-        stagedPill.contentDescription = "Silinecekler listesini aç"
+        stagedPill.contentDescription = tr("Silinecekler listesini aç")
         stagedPill.press()
         stagedPill.setOnClickListener { startActivity(Intent(this, ReviewActivity::class.java)) }
         stagedPill.addView(IconView(this, Ico.TRASH, C.ink(C.ROSE)), lp(dp(20), dp(20)))
@@ -154,7 +157,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         deck = SwipeDeck(this)
         deck.listener = this
         stack.addView(deck, FrameLayout.LayoutParams(MP, MP))
-        heart = iconBtn(Ico.HEART, "Favori ekle / çıkar", Color.WHITE, 0x66000000)
+        heart = iconBtn(Ico.HEART, tr("Favori ekle / çıkar"), Color.WHITE, 0x66000000)
         heart.setOnClickListener { toggleFav() }
         val hl = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END)
         hl.setMargins(0, dp(16), dp(22), 0)
@@ -167,21 +170,21 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         actions.gravity = Gravity.CENTER_VERTICAL
         actions.setPadding(dp(8), dp(6), dp(8), dp(10))
         actions.addView(
-            actionBtn(actIco(leftAct), actText(leftAct), leftAct.color, 64, actText(leftAct) + " (sola kaydır)") { commit(Dir.LEFT) },
+            actionBtn(actIco(leftAct), actText(leftAct), leftAct.color, 64, trf("%s (sola kaydır)", actText(leftAct))) { commit(Dir.LEFT) },
             lp(0, WC, weight = 1f)
         )
-        undoBox = actionBtn(Ico.UNDO, "Geri al", C.BLUE, 52, "Son işlemi geri al") { undo() }
+        undoBox = actionBtn(Ico.UNDO, tr("Geri al"), C.BLUE, 52, tr("Son işlemi geri al")) { undo() }
         actions.addView(undoBox, lp(0, WC, weight = 1f))
         actions.addView(
-            actionBtn(actIco(upAct), actText(upAct), upAct.color, 52, actText(upAct) + " (yukarı kaydır)") { commit(Dir.UP) },
+            actionBtn(actIco(upAct), actText(upAct), upAct.color, 52, trf("%s (yukarı kaydır)", actText(upAct))) { commit(Dir.UP) },
             lp(0, WC, weight = 1f)
         )
         actions.addView(
-            actionBtn(Ico.INFO, "Detay", C.VIOLET, 52, "Dosya ayrıntıları (aşağı kaydır)") { showDetails() },
+            actionBtn(Ico.INFO, tr("Detay"), C.VIOLET, 52, tr("Dosya ayrıntıları (aşağı kaydır)")) { showDetails() },
             lp(0, WC, weight = 1f)
         )
         actions.addView(
-            actionBtn(actIco(rightAct), actText(rightAct), rightAct.color, 64, actText(rightAct) + " (sağa kaydır)") { commit(Dir.RIGHT) },
+            actionBtn(actIco(rightAct), actText(rightAct), rightAct.color, 64, trf("%s (sağa kaydır)", actText(rightAct))) { commit(Dir.RIGHT) },
             lp(0, WC, weight = 1f)
         )
         col.addView(actions, lp(MP, WC))
@@ -194,7 +197,8 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         toastPill.background = rr(C.TEXT, dpf(24f))
         toastMsg = label("", 14f, C.BG, true)
         toastPill.addView(toastMsg, lp(WC, WC))
-        val undoTxt = label("GERİ AL", 14f, if (C.dark) 0xFF4A2FE0.toInt() else 0xFFB9ACFF.toInt(), true)
+        val undoCol = if (C.custom) Col.readableOn(C.VIOLET, listOf(C.TEXT), 4.5) else if (C.dark) 0xFF4A2FE0.toInt() else 0xFFB9ACFF.toInt()
+        val undoTxt = label(tr("GERİ AL"), 14f, undoCol, true)
         undoTxt.setPadding(dp(14), dp(14), dp(14), dp(14))
         undoTxt.isClickable = true
         undoTxt.setOnClickListener { undo() }
@@ -232,7 +236,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         val shown = if (total == 0) 0 else minOf(pos + 1, total)
         var line = "$shown / $total"
         val g = Prefs.goal
-        if (g > 0) line += "   ·   Bugün " + Repo.doneToday() + "/" + g
+        if (g > 0) line += trf("   ·   Bugün %s/%s", Repo.doneToday(), g)
         countTv.text = line
         meter.value = if (total == 0) 1f else pos.toFloat() / total
         if (Repo.stagedCount > 0) {
@@ -306,10 +310,10 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         refreshBars()
         showMsg(
             when (act) {
-                Act.KEEP -> "Saklandı"
-                Act.DELETE -> "Silinecekler listesine eklendi"
-                Act.LATER -> "Sonra bakılacaklara eklendi"
-                Act.FAV -> "Favorilere eklendi"
+                Act.KEEP -> tr("Saklandı")
+                Act.DELETE -> tr("Silinecekler listesine eklendi")
+                Act.LATER -> tr("Sonra bakılacaklara eklendi")
+                Act.FAV -> tr("Favorilere eklendi")
             }
         )
         checkGoal()
@@ -339,7 +343,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         val on = !Repo.isFav(m)
         Repo.setFav(m, on)
         refreshBars()
-        toast(if (on) "Favorilere eklendi" else "Favoriden çıkarıldı")
+        toast(if (on) tr("Favorilere eklendi") else tr("Favoriden çıkarıldı"))
     }
 
     override fun onTap() {
@@ -374,7 +378,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         if (g > 0 && Repo.doneToday() >= g && Prefs.cheerDay != today) {
             Prefs.cheerDay = today
             val info = Goal.info(today, Prefs.goalStart, g, Repo.days)
-            showMsg("Günlük hedef tamam!  Seri: " + info.current + " gün")
+            showMsg(trf("Günlük hedef tamam!  Seri: %s gün", info.current))
         }
     }
 
@@ -385,31 +389,31 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         deck.top?.pauseVideo()
         val s = Sheet(this)
         s.title(m.name)
-        s.row("Boyut", fmtSize(this, m.size))
-        if (m.w > 0 && m.h > 0) s.row("Çözünürlük", m.w.toString() + "×" + m.h)
-        s.row("Biçim", m.format)
-        if (m.isVideo) s.row("Süre", fmtDur(m.duration))
-        s.row("Çekim tarihi", fmtDate(m.date))
-        s.row("Değiştirilme", fmtDate(m.modified))
-        s.row("Albüm", if (m.album.isEmpty()) "-" else m.album)
-        s.row("Konum", "Telefon/" + m.path)
+        s.row(tr("Boyut"), fmtSize(this, m.size))
+        if (m.w > 0 && m.h > 0) s.row(tr("Çözünürlük"), m.w.toString() + "×" + m.h)
+        s.row(tr("Biçim"), m.format)
+        if (m.isVideo) s.row(tr("Süre"), fmtDur(m.duration))
+        s.row(tr("Çekim tarihi"), fmtDate(m.date))
+        s.row(tr("Değiştirilme"), fmtDate(m.modified))
+        s.row(tr("Albüm"), if (m.album.isEmpty()) "-" else m.album)
+        s.row(tr("Konum"), trf("Telefon/%s", m.path))
         val hint = Insights.hints[m.id]
-        if (hint != null) s.text(hint, C.ink(C.AMBER))
+        if (hint != null) s.text(hint.text(), C.ink(C.AMBER))
         var favBtn: TextView? = null
-        favBtn = s.button(if (Repo.isFav(m)) "Favoriden çıkar" else "Favorilere ekle", C.SURFACE2, C.TEXT) {
+        favBtn = s.button(if (Repo.isFav(m)) tr("Favoriden çıkar") else tr("Favorilere ekle"), C.SURFACE2, C.TEXT) {
             Repo.setFav(m, !Repo.isFav(m))
-            favBtn?.text = if (Repo.isFav(m)) "Favoriden çıkar" else "Favorilere ekle"
+            favBtn?.text = if (Repo.isFav(m)) tr("Favoriden çıkar") else tr("Favorilere ekle")
             refreshBars()
         }
         if (upAct != Act.LATER) {
-            s.button("Sonra bak", C.SURFACE2, C.TEXT) {
+            s.button(tr("Sonra bak"), C.SURFACE2, C.TEXT) {
                 s.dismiss()
                 commit(Dir.UP, Act.LATER)
             }
         }
-        s.pair("Paylaş", { shareMedia(this, m) }, "Başka uygulamada aç", { openWith(this, m) })
+        s.pair(tr("Paylaş"), { shareMedia(this, m) }, tr("Başka uygulamada aç"), { openWith(this, m) })
         if (!m.isVideo) {
-            s.button("Yakınlaştırarak aç", C.VIOLET, Color.WHITE) {
+            s.button(tr("Yakınlaştırarak aç"), C.VIOLET, Color.WHITE) {
                 s.dismiss()
                 openViewer(m)
             }
@@ -431,7 +435,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         val f = LinearLayout(this)
         f.orientation = LinearLayout.VERTICAL
         f.gravity = Gravity.CENTER
-        f.setBackgroundColor(C.BG)
+        f.background = C.bgDrawable()
         f.setPadding(dp(28), dp(28), dp(28), dp(28))
         f.isClickable = true
 
@@ -441,25 +445,25 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
         f.addView(badge, lp(dp(92), dp(92)))
 
         val empty = queue.isEmpty()
-        f.addView(label(if (empty) "Burada bakılacak dosya yok" else "Hepsi tamam!", 24f, C.TEXT, true).also { it.gravity = Gravity.CENTER }, lp(MP, WC, t = 22))
-        val sub = if (empty) "Bu bölümdeki her şeye zaten karar verdin."
-        else "Bu turda $sessionCount dosyaya baktın."
+        f.addView(label(if (empty) tr("Burada bakılacak dosya yok") else tr("Hepsi tamam!"), 24f, C.TEXT, true).also { it.gravity = Gravity.CENTER }, lp(MP, WC, t = 22))
+        val sub = if (empty) tr("Bu bölümdeki her şeye zaten karar verdin.")
+        else trf("Bu turda %s dosyaya baktın.", sessionCount)
         f.addView(label(sub, 15f, C.TEXT2).also { it.gravity = Gravity.CENTER }, lp(MP, WC, t = 10))
         if (Repo.stagedCount > 0) {
-            val st = Repo.stagedCount.toString() + " dosya silinecekler listesinde (" + fmtSize(this, Repo.stagedBytes) + "). Henüz hiçbir şey silinmedi."
+            val st = trf("%s dosya silinecekler listesinde (%s). Henüz hiçbir şey silinmedi.", Repo.stagedCount.toString(), fmtSize(this, Repo.stagedBytes))
             f.addView(label(st, 14f, C.TEXT2).also { it.gravity = Gravity.CENTER }, lp(MP, WC, t = 14))
         }
         if (Repo.stagedCount > 0) {
-            val b = button("Silinecekleri incele", C.VIOLET, Color.WHITE)
+            val b = button(tr("Silinecekleri incele"), C.VIOLET, Color.WHITE)
             b.setOnClickListener { startActivity(Intent(this, ReviewActivity::class.java)) }
             f.addView(b, lp(MP, WC, t = 26))
         }
         if (hist.isNotEmpty()) {
-            val u = button("Son işlemi geri al", C.SURFACE2, C.TEXT)
+            val u = button(tr("Son işlemi geri al"), C.SURFACE2, C.TEXT)
             u.setOnClickListener { undo() }
             f.addView(u, lp(MP, WC, t = 10))
         }
-        val home = button("Ana ekrana dön", if (Repo.stagedCount > 0) C.SURFACE2 else C.VIOLET, if (Repo.stagedCount > 0) C.TEXT else Color.WHITE)
+        val home = button(tr("Ana ekrana dön"), if (Repo.stagedCount > 0) C.SURFACE2 else C.VIOLET, if (Repo.stagedCount > 0) C.TEXT else Color.WHITE)
         home.setOnClickListener { finish() }
         f.addView(home, lp(MP, WC, t = 10))
 
@@ -483,6 +487,7 @@ class SwipeActivity : Activity(), SwipeDeck.Listener {
 
     override fun onResume() {
         super.onResume()
+        if (themeChanged(themeStamp)) return
         if (!ready) return
         if (Repo.items !== itemsRef) resync()
         else if (revAtPause >= 0 && Repo.revision != revAtPause) hist.clear()

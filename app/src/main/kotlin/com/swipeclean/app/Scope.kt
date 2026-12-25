@@ -11,11 +11,11 @@ class Scope(val kind: String, val key: String = "") {
 
     fun title(): String = when (kind) {
         KIND_MONTH -> monthTitle(key.toIntOrNull() ?: 0)
-        KIND_ALBUM -> key.ifEmpty { "Albüm" }
-        KIND_CAT -> cat()?.title ?: "Kategori"
-        KIND_LATER -> "Sonra bakılacaklar"
-        KIND_FAVS -> "Favoriler"
-        else -> "Tüm dosyalar"
+        KIND_ALBUM -> if (key.isEmpty()) tr("Albüm") else albumLabel(key)
+        KIND_CAT -> cat()?.title ?: tr("Kategori")
+        KIND_LATER -> tr("Sonra bakılacaklar")
+        KIND_FAVS -> tr("Favoriler")
+        else -> tr("Tüm dosyalar")
     }
 
     /** Bu kapsamdaki bütün dosyalar (karar durumuna bakmadan), kullanıcının seçtiği sırayla. */
@@ -26,7 +26,7 @@ class Scope(val kind: String, val key: String = "") {
                 val k = key.toIntOrNull() ?: 0
                 Repo.sortList(Repo.items.filter { it.month == k }, sort)
             }
-            KIND_ALBUM -> Repo.sortList(Repo.items.filter { it.album.ifEmpty { "Diğer" } == key }, sort)
+            KIND_ALBUM -> Repo.sortList(Repo.items.filter { it.album.ifEmpty { ALBUM_OTHER } == key }, sort)
             KIND_CAT -> {
                 val c = cat()
                 if (c == null) emptyList()

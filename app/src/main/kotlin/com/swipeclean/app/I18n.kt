@@ -37,11 +37,40 @@ fun tr(s: String): String {
     return EnDict.get(s) ?: s
 }
 
-/** Şablonlu metin: tr() ile çevirir, sonra %d / %s yerlerine değerleri koyar. */
-fun trf(template: String, vararg args: Any?): String =
-    try {
-        String.format(I18n.locale, tr(template), *args)
+/**
+ * Çevirisi SONRA yapılacak metni işaretler (kendisi hiçbir şey yapmaz, metni aynen verir).
+ * Örnek: sabit bir listedeki ya da enum içindeki Türkçe metin, ekranda gösterilirken tr(...) ile çevrilir.
+ * Çeviri sözlüğü testi bu işaretli metinleri de kontrol eder.
+ */
+fun trKey(s: String): String = s
+
+private val PLURAL = Regex("\\{(\\d):([^|}]*)\\|([^}]*)\\}")
+
+private fun isOne(a: Any?): Boolean = when (a) {
+    is Number -> a.toDouble() == 1.0
+    is String -> a == "1"
+    else -> false
+}
+
+/** İngilizce şablondaki {0:file|files} kalıbını, 0. değer 1 ise ilk, değilse ikinci biçimle değiştirir. */
+private fun plural(t: String, args: Array<out Any?>): String =
+    PLURAL.replace(t) { m ->
+        val i = m.groupValues[1].toInt()
+        if (i < args.size && isOne(args[i])) m.groupValues[2] else m.groupValues[3]
+    }
+
+/**
+ * Şablonlu metin: tr() ile çevirir, sonra %s / %d / %.1f yerlerine değerleri koyar.
+ * İngilizce şablonda "{0:file|files}" çoğul kalıbı kullanılabilir (0. değer 1 ise "file").
+ */
+fun trf(template: String, vararg args: Any?): String {
+    val en = I18n.isEn
+    val t0 = if (en) (EnDict.get(template) ?: template) else template
+    val t = if (en && t0.indexOf('{') >= 0) plural(t0, args) else t0
+    return try {
+        String.format(I18n.locale, t, *args)
     } catch (e: Exception) {
         // çeviri şablonu bozuksa (örn. eksik %d) çökme yerine Türkçe şablona dön
         try { String.format(Locale("tr", "TR"), template, *args) } catch (e2: Exception) { template }
     }
+}

@@ -17,7 +17,7 @@ Swipe right: keep · Swipe left: add to the delete list · Up: favorite · Down:
 
 ---
 
-> The app interface is currently Turkish only. English language support is on the [roadmap](#roadmap).
+> The app interface is available in **Turkish and English** (Settings → Language; "System" follows your phone's language).
 
 ## What is it?
 
@@ -31,6 +31,8 @@ Nothing is deleted without your confirmation. The app works fully offline.
 - Right: keep · Left: delete list · Up: favorite (can be switched to "look later" in settings) · Down: details
 - Instant undo, double-tap and pinch zoom
 - Videos play automatically (can be turned off), GIFs play
+- **Live / Motion Photos:** Google "Motion Photos", the short videos that Samsung / Honor / Huawei / Xiaomi and similar brands embed in the JPEG, and iPhone "photo + short .MOV" pairs get a **LIVE** badge. A card plays once, muted, when it opens (can be turned off), and you replay it any time by tapping the badge. Paired iPhone files count as one photo and are deleted together (can be turned off in settings)
+- **A file that cannot be opened never leaves a black screen:** the preview is tried in several ways. If the phone still cannot open it, the reason is shown, an **Open in another app** button appears, and you can still decide on the file
 
 **Organize and sort**
 - Sort by largest to smallest, newest to oldest, oldest to newest, album, file type
@@ -51,11 +53,15 @@ Nothing is deleted without your confirmation. The app works fully offline.
 - App caches: the **cache size of every app** (not their data) and a "clean one by one" guide
 - Clear Swipe Clean's own cache
 
+**Appearance and language**
+- Dark, light or a **fully custom theme:** adjust every color one by one (color code or sliders), solid or gradient colors (8 directions, 2 or 3 colors), ready-made themes. Color choices that would make text unreadable are flagged before you apply them
+- **Turkish and English** interface (Settings → Language; "System" follows your phone's language)
+
 **Also**
 - Move to trash (recoverable for 30 days) or delete permanently
-- Dark and light theme, fully offline
+- Fully offline
 
-> For what version 1.1.0 does **not** have yet, see the [Roadmap](#roadmap).
+> For what version 1.2.0 does **not** have yet, see the [Roadmap](#roadmap).
 
 ## Install
 
@@ -130,6 +136,15 @@ Gallery access was granted as "selected photos". Set it to *Allow all* as above.
 **The app cache list is empty or Usage access will not turn on.**
 See the [restricted setting steps](#warnings-you-may-see-while-installing).
 
+**A video shows a black screen or says it "could not be played".**
+Swipe Clean uses your phone's own video and image decoders; a format the phone cannot open (for example some HEVC/AV1 or 10-bit HDR videos on an older phone) cannot be opened by the app either. In that case, instead of a black screen you get the reason and an error code, plus an **Open in another app** button. You can still swipe to keep or delete the file.
+
+**A Live Photo does not play, or there is no "LIVE" badge.**
+The badge appears only when the file really contains an embedded video (or when there is an iPhone photo + short video pair). If the camera saved an ordinary photo, or the video part was trimmed away, there is no badge. In settings you can change "Play Live Photos automatically" and "Count paired files as one photo".
+
+**My custom theme will not apply, or the colors look too faint.**
+If text color is too close to the background the app warns you and offers "Make the text colors automatic"; when readability is seriously broken, "Apply" stays disabled. You can always go back with *Return to the standard theme* on the theme screen.
+
 **Why can't it clear every app's cache with one tap?**
 Since Android 11 no app can clear another app's cache on its own. The shortest options Swipe Clean offers are opening your phone maker's own cleaner (if there is one) or the "clean one by one" guide. The amount cleaned is measured, not estimated.
 
@@ -139,8 +154,6 @@ The old version was installed with a different signature. Uninstall it once, the
 ## Roadmap
 
 Not available yet, planned (no order or dates promised):
-- Live / Motion Photo support, wider video and image format support
-- English interface, fully customizable theme (solid and gradient colors)
 - "Together": review the gallery in the same room with friends (voice, end-to-end encrypted)
 - Storage analysis (large files, folder map), app and battery center
 - File manager, encrypted vault, video compression, report export

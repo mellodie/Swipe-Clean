@@ -108,8 +108,10 @@ class Deleter(
 
     fun start(op: Op, items: List<Media>) {
         if (busy || items.isEmpty()) return
+        // Canlı Fotoğraf çiftleri listede tek parça görünür ama iki dosyadır: ikisi birlikte işlenir
+        val flat = items.flatMap { it.parts() }
         this.op = op
-        total = items.size
+        total = flat.size
         chunks = emptyList()
         idx = 0
         done = 0
@@ -128,7 +130,7 @@ class Deleter(
         finishing = false
         freeBefore = freeBytes()
         busy = true
-        val snapshot = ArrayList(items)
+        val snapshot = ArrayList(flat)
         // önce dosyalara bak: liste eskimiş olabilir (dosya galeriden elle silinmiş vb.)
         Thread {
             try {
@@ -148,7 +150,7 @@ class Deleter(
                 }
             } catch (e: Exception) {
                 main.post {
-                    error = "Dosyalar kontrol edilemedi: " + (e.message ?: e.javaClass.simpleName)
+                    error = trf("Dosyalar kontrol edilemedi: %s", (e.message ?: e.javaClass.simpleName))
                     untouched += snapshot.size
                     finish()
                 }
@@ -208,7 +210,7 @@ class Deleter(
                 // kontrol çöktüyse başarı varsayma: "emin değilim" de, dosyalar listede kalsın
                 main.post {
                     unsure += list.size
-                    error = "Sonuç kontrol edilemedi: " + (e.message ?: e.javaClass.simpleName)
+                    error = trf("Sonuç kontrol edilemedi: %s", (e.message ?: e.javaClass.simpleName))
                     idx++
                     next()
                 }
@@ -300,9 +302,9 @@ class Deleter(
 
     private fun friendly(e: Exception): String = when (e) {
         is SecurityException ->
-            "Android bu dosyalara dokunma iznini vermedi. Ayarlar > Uygulamalar > Swipe Clean > İzinler bölümünde Fotoğraf ve video iznini kontrol et."
+            tr("Android bu dosyalara dokunma iznini vermedi. Ayarlar > Uygulamalar > Swipe Clean > İzinler bölümünde Fotoğraf ve video iznini kontrol et.")
         is IllegalArgumentException ->
-            "Bazı dosyalar artık galeride bulunmuyor olabilir. Ana ekrana dönüp listeyi yenile."
-        else -> "Silme isteği hazırlanamadı: " + (e.message ?: e.javaClass.simpleName)
+            tr("Bazı dosyalar artık galeride bulunmuyor olabilir. Ana ekrana dönüp listeyi yenile.")
+        else -> trf("Silme isteği hazırlanamadı: %s", (e.message ?: e.javaClass.simpleName))
     }
 }

@@ -11,12 +11,15 @@ import java.io.File
 import java.nio.file.Files
 
 /** Telefon temizliğinde bulunabilecek gereksiz dosya türleri. [defaultOn]: tarama bitince başta işaretli gelsin mi. */
-enum class JunkCat(val title: String, val desc: String, val defaultOn: Boolean) {
-    THUMBS("Küçük resim önbelleği", "Galeri uygulamalarının gizli .thumbnails klasörleri. Silinirse kendiliğinden yeniden oluşur.", true),
-    TEMP("Geçici dosyalar", ".tmp / .temp dosyaları ve gizli .cache, .tmp, .temp klasörleri.", true),
-    LOGS("Günlük dosyaları", ".log uzantılı kayıt dosyaları.", true),
-    PARTIAL("Yarım kalan indirmeler", ".crdownload, .part gibi tamamlanmamış indirmeler. İndirme devam etmeyecekse sil.", false),
-    APK("Kurulum dosyaları (APK)", "İndirilmiş .apk dosyaları. Kuruldu ya da gereksiz olanları tek tek işaretle.", false)
+enum class JunkCat(private val rawTitle: String, private val rawDesc: String, val defaultOn: Boolean) {
+    THUMBS(trKey("Küçük resim önbelleği"), trKey("Galeri uygulamalarının gizli .thumbnails klasörleri. Silinirse kendiliğinden yeniden oluşur."), true),
+    TEMP(trKey("Geçici dosyalar"), trKey(".tmp / .temp dosyaları ve gizli .cache, .tmp, .temp klasörleri."), true),
+    LOGS(trKey("Günlük dosyaları"), trKey(".log uzantılı kayıt dosyaları."), true),
+    PARTIAL(trKey("Yarım kalan indirmeler"), trKey(".crdownload, .part gibi tamamlanmamış indirmeler. İndirme devam etmeyecekse sil."), false),
+    APK(trKey("Kurulum dosyaları (APK)"), trKey("İndirilmiş .apk dosyaları. Kuruldu ya da gereksiz olanları tek tek işaretle."), false);
+
+    val title: String get() = tr(rawTitle)
+    val desc: String get() = tr(rawDesc)
 }
 
 /** Bulunan tek bir öğe: bir dosya ya da bir klasör (içindeki her şey dahil). */
