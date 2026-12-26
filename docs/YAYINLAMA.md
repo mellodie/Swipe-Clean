@@ -83,13 +83,18 @@ Kendi galerinden ekran görüntüsü alıyorsan **kişisel fotoğraflarının g�
 
 **Actions** sekmesi → kırmızı çarpılı çalışmaya dokun → kırmızı çarpılı adıma dokun → açılan yazıları ekran görüntüsü al ve gönder.
 
+> **Önemli ipucu (derleme hatasında):** gerçek hata mesajı logun **sonunda değil**, yukarılarda durur; sonda sadece uzun bir teknik döküm olur.
+> Bu yüzden kırmızı adımı açınca üstteki **Search logs** (arama) kutusuna `e:` yaz. Sadece hata satırları kalır
+> (örnek: `e: file:///.../Preview.kt:61:13 'onLoadFailed' overrides nothing`). O satırların ekran görüntüsü yeter.
+> Hiçbir şey çıkmazsa `error` ya da `What went wrong` yaz.
+
 | Gördüğün | Anlamı | Ne yap? |
 |---|---|---|
 | "Zip içinde ... bulunamadı ... Depoya DOKUNULMADI" | Yanlış ya da eksik yüklenmiş zip | Doğru zip'i yeniden yükle. Depo bozulmaz |
 | "Zip açılamadı" | Zip yarım yüklenmiş | Zip'i yeniden yükle |
 | Sarı uyarı: "KEYSTORE_B64 ... tanımlı değil / geçersiz" | Sabit anahtar yok ya da yanlış yapıştırılmış | Adım 3'ü tekrarla. Derleme yine de biter ama imza geçici olur |
 | Sarı uyarı: "build.yml farklı" | Zip'teki derleme dosyası yeni | İstersen Adım 2'deki gibi `build.yml`'i GitHub'da elle değiştir. Yoksa eskisiyle devam eder |
-| "Derleme" adımı kırmızı | Kod ya da araç hatası | O adımın son 30 satırını gönder |
+| "Derleme" adımı kırmızı | Kod ya da araç hatası | Yukarıdaki ipucu: arama kutusuna `e:` yaz, çıkan satırların ekran görüntüsünü gönder |
 | "Değişiklikler depoya gönderilemedi" | Aynı anda iki işlem olmuş | Zip'i bir daha yükle |
 | Release yok | Derleme henüz bitmemiş ya da hata vermiş | Actions sekmesine bak |
 

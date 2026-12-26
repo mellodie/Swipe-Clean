@@ -27,6 +27,27 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
+ * Glide yüklemeyi başaramayınca [onFail] çalışır (yedek yola geçmek için).
+ *
+ * DİKKAT: Aşağıdaki imzalar Glide 4.16.0'daki [RequestListener] ile BİREBİR aynı olmalı.
+ * Glide, bazı parametreleri "boş olamaz" (@NonNull) diye işaretler; Kotlin'de bunlar `Drawable`,
+ * `Any`, `DataSource`, `Target<Drawable>` diye (soru işaretsiz) yazılır. Soru işareti koyarsak
+ * "overrides nothing" hatasıyla derleme kırılır (ara3'te tam bu yüzden GitHub'da kırıldı).
+ */
+private class FailListener(private val onFail: () -> Unit) : RequestListener<Drawable> {
+    override fun onLoadFailed(
+        e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean
+    ): Boolean {
+        onFail()
+        return true // true: Glide kendi hata işini yapmasın, yedek yola biz geçiyoruz
+    }
+
+    override fun onResourceReady(
+        resource: Drawable, model: Any, target: Target<Drawable>?, dataSource: DataSource, isFirstResource: Boolean
+    ): Boolean = false // false: Glide resmi normal şekilde gösterir
+}
+
+/**
  * Önizleme yükleyici. Önce Glide dener; olmazsa sırayla yedek yollar denenir:
  *   1) Android'in kendi küçük resim üreticisi (ContentResolver.loadThumbnail)
  *   2) ImageDecoder (HEIF / AVIF / WebP gibi biçimler)
@@ -57,16 +78,7 @@ object Preview {
         var rb = Glide.with(ctx).load(m.uri).diskCacheStrategy(DiskCacheStrategy.NONE)
         if (m.isVideo) rb = rb.frame(500000L)
         rb = if (fit) rb.fitCenter() else rb.centerCrop()
-        rb.listener(object : RequestListener<Drawable> {
-            override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>?, isFirstResource: Boolean): Boolean {
-                fallback(iv, m, px, key, token)
-                return true
-            }
-
-            override fun onResourceReady(
-                resource: Drawable?, model: Any?, target: Target<Drawable>?, dataSource: DataSource?, isFirstResource: Boolean
-            ): Boolean = false
-        }).into(iv)
+        rb.listener(FailListener { fallback(iv, m, px, key, token) }).into(iv)
     }
 
     /**
@@ -81,23 +93,17 @@ object Preview {
             .diskCacheStrategy(DiskCacheStrategy.NONE)
             .downsample(com.bumptech.glide.load.resource.bitmap.DownsampleStrategy.AT_MOST)
             .override(2400, 2400)
-            .listener(object : RequestListener<Drawable> {
-                override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>?, isFirstResource: Boolean): Boolean {
-                    pool.execute {
-                        val bmp = try { decode(ctx, m, 2400) } catch (t: Throwable) { null }
-                        main.post {
-                            if (tokens[iv] === token) {
-                                if (bmp != null) iv.setImageBitmap(bmp) else onFail()
-                            }
+            .listener(FailListener {
+                pool.execute {
+                    val bmp = try { decode(ctx, m, 2400) } catch (t: Throwable) { null }
+                    main.post {
+                        if (tokens[iv] === token) {
+                            if (bmp != null) iv.setImageBitmap(bmp) else onFail()
                         }
                     }
-                    return true
                 }
-
-                override fun onResourceReady(
-                    resource: Drawable?, model: Any?, target: Target<Drawable>?, dataSource: DataSource?, isFirstResource: Boolean
-                ): Boolean = false
-            }).into(iv)
+            })
+            .into(iv)
     }
 
     fun cancel(iv: ImageView) {
